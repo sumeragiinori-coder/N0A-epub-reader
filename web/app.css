@@ -1,0 +1,107 @@
+/* 読書画面の部品。色は n0a.css の変数を使う。紙の色だけは本のページ用にここで決める */
+:root { --paper: #fff; --crease: #5a668029; }
+[data-paper=sepia] { --paper: #f6eddb; }
+[data-paper=dark] { --paper: #1b1f27; --crease: #0006; }
+
+[hidden] { display: none !important; }
+html, body { overflow: hidden; user-select: none; }
+.home #stage, .home #seek, .home .tabs, .home .tools, .home #toc, .home #marks { display: none; }
+body:not(.home) #scroll { display: none; }
+
+/* 本棚 */
+#empty .btn { margin-top: 22px; padding: 9px 20px; font-size: 14px; }
+#shelf { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 30px 24px; }
+#shelf li { position: relative; }
+#shelf .book { display: block; width: 100%; padding: 0; text-align: left; }
+#shelf .cover { height: 212px; display: flex; align-items: flex-end; padding-top: 4px; }
+#shelf .cover img, #shelf .cover span { max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: var(--sh-s); transition: transform .15s; }
+#shelf .cover span { width: 144px; height: 204px; padding: 18px 14px; background: var(--active); color: var(--ink2); font-size: 14px; line-height: 1.6; overflow: hidden; }
+#shelf .book:hover .cover > * { transform: translateY(-3px); }
+#shelf b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 11px; font-size: 14px; font-weight: 600; line-height: 1.45; }
+#shelf small { color: var(--ink2); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#shelf .del { position: absolute; right: 0; top: 4px; opacity: 0; }
+#shelf li:hover .del, #shelf .del:focus-visible { opacity: 1; }
+
+/* サイドバー */
+.shelfnav { padding: 0 8px 8px; }
+.tabs { display: flex; gap: 2px; margin: 2px 12px 8px; padding: 3px; border-radius: 10px; background: var(--hover); }
+.tabs button { flex: 1; padding: 5px 4px; border-radius: 8px; font-size: 13px; color: var(--ink2); }
+.tabs button[aria-selected=true] { background: var(--white); color: var(--ink); box-shadow: var(--sh-s); }
+.nav { padding-bottom: 16px; }
+.toc { gap: 10px; align-items: baseline; font-size: 13.5px; }
+.toc span { flex: 1; overflow-wrap: anywhere; }
+.toc em, .mark em { font-style: normal; font-weight: 400; color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.toc:disabled { cursor: default; }
+.mark { background: var(--white); border: 1px solid var(--line); border-radius: 12px; margin: 0 4px 8px; overflow: hidden; }
+.mark > button { display: block; width: 100%; text-align: left; padding: 9px 12px 5px; font-size: 13px; }
+.mark > button:hover { background: var(--hover2); }
+.mark b { font-weight: 600; }
+.mark p { margin: 3px 0 0; color: var(--ink2); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.mark .ops { display: flex; align-items: center; gap: 4px; padding: 2px 6px 6px; }
+.mark input { flex: 1; min-width: 0; font: inherit; font-size: 12px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px 6px; user-select: text; }
+.mark input:hover, .mark input:focus { border-color: var(--line); }
+.mark .ops button { font-size: 12px; color: var(--ink2); padding: 4px 7px; border-radius: 8px; }
+.mark .ops button:hover { background: var(--hover); }
+.none { color: var(--ink2); font-size: 13px; line-height: 1.7; padding: 8px 10px; }
+
+/* 上のバー */
+#top { gap: 4px; }
+.tools, .zoom { display: flex; align-items: center; gap: 2px; flex: none; }
+.zoom { margin-right: 4px; }
+#zoomVal { min-width: 46px; height: 32px; padding: 0; border-radius: 8px; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.tool { height: 32px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+.tool:hover, #zoomVal:hover { background: var(--hover); }
+.tool.on { background: var(--active); color: var(--ink); }
+.tool.on .f { fill: currentColor; }
+#foldBtn.on svg { color: var(--warn); }
+
+/* ページ */
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--paper); border-block: 1px solid var(--line); }
+#pages { position: absolute; inset: 0; transform-origin: 0 0; }
+#probe { position: absolute; inset: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
+.view { position: absolute; inset: 0; overflow: hidden; background: var(--paper); }
+.view iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: transparent; color-scheme: light; }
+.view.two::after { content: ""; position: absolute; inset: 0 calc(50% - 16px); background: linear-gradient(90deg, transparent, var(--crease) 50%, transparent); pointer-events: none; }
+#hit { position: absolute; inset: 0; touch-action: none; }
+#hit.link { cursor: pointer; }
+#hit.zoomed { cursor: grab; }
+#hit.drag { cursor: grabbing; }
+#ear { position: absolute; top: 0; right: 0; width: 38px; height: 38px; padding: 0; opacity: 0; background: linear-gradient(45deg, var(--idle) 50%, var(--bg) 50%); transition: opacity .15s; }
+.rtl #ear { right: auto; left: 0; background: linear-gradient(-45deg, var(--idle) 50%, var(--bg) 50%); }
+#ear:hover, #ear:focus-visible { opacity: .9; }
+#ear.on { opacity: 1; background: linear-gradient(45deg, var(--warn) 50%, var(--bg) 50%); }
+.rtl #ear.on { background: linear-gradient(-45deg, var(--warn) 50%, var(--bg) 50%); }
+#loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--ink2); font-size: 13px; background: var(--white); padding: 8px 16px; border-radius: 10px; box-shadow: var(--sh-m); }
+
+/* シークバー */
+#seek { flex: none; position: relative; display: flex; align-items: center; gap: 18px; padding: 4px 20px 6px; background: var(--bg); }
+#track { position: relative; flex: 1; height: 40px; cursor: pointer; touch-action: none; border-radius: 8px; }
+#rail { position: absolute; left: 0; right: 0; top: 23px; height: 6px; border-radius: 999px; background: var(--active); overflow: hidden; }
+#fill { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+#thumb { position: absolute; top: 18px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--white); border: 4px solid var(--accent); box-shadow: var(--sh-s); pointer-events: none; }
+#folds button { position: absolute; top: 2px; width: 16px; height: 18px; margin-left: -8px; padding: 0; }
+#folds button::before { content: ""; position: absolute; inset: 1px 2px; background: var(--warn); border-radius: 2px; clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); transition: transform .15s; }
+#folds button:hover::before { transform: scale(1.2); }
+#count { min-width: 104px; text-align: right; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#tip { position: absolute; bottom: 48px; max-width: 320px; transform: translateX(-50%); padding: 5px 11px; border-radius: 8px; background: var(--ink); color: var(--white); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 5; }
+
+/* 設定 */
+.field #scale { appearance: none; height: 6px; border-radius: 999px; background: var(--active); }
+#scale::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--white); border: 4px solid var(--accent); box-shadow: var(--sh-s); }
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--hover); }
+.field .seg label { position: relative; flex: 1; justify-content: center; margin: 0; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
+.seg label:has(:checked) { background: var(--white); color: var(--ink); box-shadow: var(--sh-s); }
+.seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.toast { bottom: 76px; max-width: 80%; white-space: pre-line; }
+#drop { position: fixed; inset: 12px; z-index: 30; display: grid; place-items: center; font-size: 18px; color: var(--ink2); background: var(--bg); border: 2px dashed var(--c1); border-radius: 20px; opacity: .95; pointer-events: none; }
+
+/* 全画面: 上下の帯は、端にマウスを寄せたときだけ出す */
+.full #side { display: none; }
+.full #stage { border: 0; }
+.full #top, .full #seek { position: fixed; left: 0; right: 0; z-index: 8; background: var(--bg); box-shadow: var(--sh-m); transition: transform .16s; }
+.full #top { top: 0; transform: translateY(-110%); }
+.full #seek { bottom: 0; transform: translateY(110%); }
+.full.peekTop #top, .full.peekBottom #seek, .full #top:has(:focus-visible), .full #seek:has(:focus-visible) { transform: none; }
+
+@media (max-width: 980px) { .tool { font-size: 0; gap: 0; padding: 0 8px; } }
