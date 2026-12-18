@@ -9,6 +9,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // 細工された本で正規表現の処理が終わらなくなるのを防ぐ(全体の既定の制限時間)
+        AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(1));
         ApplicationConfiguration.Initialize();
         var data = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!, "data");
         var user = Path.Combine(data, "user");

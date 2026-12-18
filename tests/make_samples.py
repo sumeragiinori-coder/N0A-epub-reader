@@ -107,6 +107,12 @@ write("drm.epub", {"content.opf": opf("DRM", item("a", "a.xhtml"), ref("a")), "a
                    "META-INF/encryption.xml": '<encryption><EncryptedData><EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/><CipherData><CipherReference URI="OEBPS/a.xhtml"/></CipherData></EncryptedData></encryption>'})
 print(*sorted(p.name for p in out.iterdir()))
 
+# --- 解析を長引かせる細工をした本 ---
+evil = {"content.opf": opf("細工", "".join(item(f"e{i}", f"e{i}.xhtml") for i in range(5)), "".join(ref(f"e{i}") for i in range(5)))}
+for i, junk in enumerate(("<!--", "<title>", "<meta ", "<a '", "<img src='")):
+    evil[f"e{i}.xhtml"] = page("<p>ok</p>" + junk * 300000)
+write("evil.epub", evil)
+
 # --- 大きな本: 長編(約180万字・120章)と 300ページの漫画 ---
 files, items, spine = {"style.css": "html{writing-mode:vertical-rl}"}, item("css", "style.css", "text/css"), ""
 for c in range(120):

@@ -43,6 +43,8 @@
     await open('broken.epub'); ok('壊れた本の案内', !book && /読み込めません/.test($('toast').textContent), $('toast').textContent);
     await open('drm.epub'); ok('DRMの案内', !book && /コピー保護/.test($('toast').textContent), $('toast').textContent);
 
+    { const t = performance.now(); await openBook(B + '/evil.epub'); await idle(); R.細工した本ms = Math.round(performance.now() - t); ok('細工した本', book && book.sections.length === 5 && R.細工した本ms < 10000, R); await goHome(); await idle(); }
+
     // 縦書き
     await open('tate.epub');
     ok('縦書きは右から左', rtl); ok('目次の数', book.flat.length === 17, book.flat.length);

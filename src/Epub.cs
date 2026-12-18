@@ -106,9 +106,6 @@ public sealed partial class Epub : IDisposable
     [GeneratedRegex(@"&([A-Za-z][A-Za-z0-9]*);")] private static partial Regex Entity();
     [GeneratedRegex(@"^\s*<\?xml[^>]*\?>")] private static partial Regex XmlDecl();
     [GeneratedRegex(@"(?:encoding|charset)\s*=\s*[""']?([\w\-]+)", I)] private static partial Regex Charset();
-    [GeneratedRegex(@"<head\b.*?</head\s*>|<(script|style|title)\b[^>]*>.*?</\1\s*>|<!--.*?-->", RegexOptions.Singleline | I)] private static partial Regex NonBody();
-    [GeneratedRegex(@"<[^>]*>")] private static partial Regex Tag();
-    [GeneratedRegex(@"<(?:img|image|\w+:image)\b[^>]*>", I)] private static partial Regex ImgTag();
     [GeneratedRegex(@"(?:src|href)\s*=\s*[""']([^""']+)[""']", I)] private static partial Regex Src();
     [GeneratedRegex(@"<meta\b[^>]*name\s*=\s*[""']viewport[""'][^>]*>", I)] private static partial Regex Viewport();
     [GeneratedRegex(@"<(?!(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr|path|rect|circle|line|image|use|ellipse|polygon|polyline|stop)\b)([a-z][a-z0-9]*)\b((?:[^>""'/]|/(?!>)|""[^""]*""|'[^']*')*)/>", I)] private static partial Regex SelfClose();
@@ -273,20 +270,61 @@ public sealed partial class Epub : IDisposable
             return;
         }
         var html = Decode(ReadRaw(s.Path) ?? []);
-        var body = NonBody().Replace(html, "");
-        s.Len = WebUtility.HtmlDecode(Tag().Replace(body, "")).Count(c => !char.IsWhiteSpace(c));
-        s.Image = s.Len == 0 && ImgTag().Count(body) == 1;
-        var vp = Viewport().Match(html).Value;
+        var (text, images) = Scan(html);
+        s.Len = WebUtility.HtmlDecode(text).Count(c => !char.IsWhiteSpace(c));
+        s.Image = s.Len == 0 && images.Count == 1;
+        var vp = Try(() => Viewport().Match(html[..Math.Min(html.Length, 1 << 16)]).Value, "");
         int Dim(string n) => double.TryParse(Regex.Match(vp, n + @"\s*=\s*([\d.]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out var v) ? (int)v : 0;
         (s.W, s.H) = (Dim("width"), Dim("height"));
-        if (s.Image && FirstImage(s.Path, body) is { } img && ImageSize(img) is var (w, h) && w > 0 && h > 0) (s.W, s.H) = (w, h);
+        if (s.Image && FirstImage(s.Path, images[0]) is { } img && ImageSize(img) is var (w, h) && w > 0 && h > 0) (s.W, s.H) = (w, h);
         if (s.W == 0 || s.H == 0) (s.W, s.H) = (0, 0);
     }
 
-    string? FirstImage(string path, string? html = null)
+    static T Try<T>(Func<T> f, T fallback)
+    {
+        try { return f(); } catch (RegexMatchTimeoutException) { return fallback; }
+    }
+
+    /// 本文の文字と画像タグを取り出す。細工された本でも、長さに比例する時間で終わる(正規表現を使わない)
+    static (string Text, List<string> Images) Scan(string s)
+    {
+        var text = new StringBuilder();
+        var images = new List<string>();
+        for (int i = 0; i < s.Length;)
+        {
+            int lt = s.IndexOf('<', i);
+            if (lt < 0) { text.Append(s, i, s.Length - i); break; }
+            text.Append(s, i, lt - i);
+            int end;
+            if (string.CompareOrdinal(s, lt, "<!--", 0, 4) == 0)
+            {
+                end = s.IndexOf("-->", lt + 4, StringComparison.Ordinal);
+                if (end < 0) break;
+                i = end + 3;
+                continue;
+            }
+            end = s.IndexOf('>', lt);
+            if (end < 0) break;
+            i = end + 1;
+            int n = lt + 1;
+            while (n < end && n - lt < 40 && (char.IsLetterOrDigit(s[n]) || s[n] == ':')) n++;
+            var name = s[(lt + 1)..n].ToLowerInvariant();
+            if (name is "img" or "image" || name.EndsWith(":image")) images.Add(s[lt..i]);
+            else if (name is "head" or "script" or "style" or "title" && s[end - 1] != '/')
+            {
+                int close = s.IndexOf("</" + name, i, StringComparison.OrdinalIgnoreCase);
+                if (close < 0) break;
+                i = close;
+            }
+        }
+        return (text.ToString(), images);
+    }
+
+    string? FirstImage(string path, string? tag0 = null)
     {
         if (types.GetValueOrDefault(path, "").StartsWith("image/")) return path;
-        var m = Src().Match(ImgTag().Match(html ?? Decode(ReadRaw(path) ?? [])).Value);
+        var tag = tag0 ?? Scan(Decode(ReadRaw(path) ?? [])).Images.FirstOrDefault() ?? "";
+        var m = Try(() => Src().Match(tag), Match.Empty);
         return m.Success ? Resolve(path, WebUtility.HtmlDecode(m.Groups[1].Value)) : null;
     }
 
@@ -363,7 +401,7 @@ public sealed partial class Epub : IDisposable
         if (type == "text/css") return (Encoding.UTF8.GetBytes(FixCss(Decode(data))), "text/css; charset=utf-8");
         if (type == "application/xhtml+xml")
         {
-            var s = FixCss(XmlDecl().Replace(FixEntities(Decode(data)), ""));
+            var s = FixCss(Try(() => XmlDecl().Replace(FixEntities(Decode(data)), ""), Decode(data)));
             try
             {
                 if (ParseXml(s).Root?.Name.NamespaceName == "http://www.w3.org/1999/xhtml")
@@ -371,14 +409,14 @@ public sealed partial class Epub : IDisposable
             }
             catch (XmlException) { }
             // XML として壊れている場合は、エラー画面にせず寛容な HTML として表示する
-            return (Encoding.UTF8.GetBytes(SelfClose().Replace(s, "<$1$2></$1>")), "text/html; charset=utf-8");
+            return (Encoding.UTF8.GetBytes(Try(() => SelfClose().Replace(s, "<$1$2></$1>"), s)), "text/html; charset=utf-8");
         }
         return (data, type);
     }
 
     static string FixCss(string s) => !s.Contains("-epub-") ? s
-        : EpubPrefix().Replace(EpubOrient().Replace(EpubCombine().Replace(s, "text-combine-upright: all"), m =>
-            m.Value.EndsWith("vertical-right", StringComparison.OrdinalIgnoreCase) ? "text-orientation: mixed" : "text-orientation: sideways"), "");
+        : Try(() => EpubPrefix().Replace(EpubOrient().Replace(EpubCombine().Replace(s, "text-combine-upright: all"), m =>
+            m.Value.EndsWith("vertical-right", StringComparison.OrdinalIgnoreCase) ? "text-orientation: mixed" : "text-orientation: sideways"), ""), s);
 
     void Deobfuscate(byte[] data, string alg)
     {
