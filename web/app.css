@@ -94,7 +94,8 @@ body:not(.home) #scroll { display: none; }
 [data-tint][data-paper=light] .tint { display: none; }
 /* めくる動きの影 */
 .fx { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; transform-origin: 0 50%; }
-.fx.shade { inset: 0; transform-origin: 0 0; }
+.fx.shade, .fx.tone { inset: 0; transform-origin: 0 0; }
+.fx.tone { background: var(--ink); }
 .fold { position: absolute; left: 0; top: 0; transform-origin: 0 50%; background: linear-gradient(90deg, #1f2a3d42, #1f2a3d14 14%, #ffffff59 34%, #ffffff1f 58%, #1f2a3d12 82%, transparent); }
 .fx.under { background: linear-gradient(90deg, #1f2a3d61, #1f2a3d1f 45%, transparent); }
 .fx.cast { mask-image: linear-gradient(transparent, #000 24px calc(100% - 24px), transparent); background: linear-gradient(90deg, #1f2a3d4d, #1f2a3d14 50%, transparent); }
@@ -134,6 +135,8 @@ body:not(.home) #scroll { display: none; }
 .field #scale { appearance: none; height: 6px; border-radius: 999px; background: var(--active); }
 #scale::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--white); border: 4px solid var(--accent); box-shadow: var(--sh-s); }
 .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--hover); }
+#flipStyle { margin: 0 12px 10px; }
+#flipStyle label { position: relative; flex: 1; padding: 5px 4px; border-radius: 8px; font-size: 13px; color: var(--ink2); text-align: center; cursor: pointer; }
 .field .seg label { position: relative; flex: 1; justify-content: center; margin: 0; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
 .seg label:has(:checked) { background: var(--white); color: var(--ink); box-shadow: var(--sh-s); }
 .seg label:has(:focus-visible) { outline: 2px solid var(--accent); }

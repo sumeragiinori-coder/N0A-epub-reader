@@ -40,7 +40,7 @@ function toast(text, ms = 2200) {
 }
 
 // ---------- 状態 ----------
-let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, tint: false };
+let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, flipStyle: 'pinch', tint: false };
 let book = null;          // 開いている本
 let rtl = false;          // 右から左へ進む本か
 let units = [], unitOf = [];
@@ -483,7 +483,7 @@ async function animate(from, to) {
   // めくる動きは自分でスイッチを入れて使うものなので、Windows の「アニメーション効果」がオフでも動かす
   if ((flipping || !matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden) {
     const t0 = performance.now(), ms = (flipping ? 680 : 190) * Math.max(0.4, Math.abs(to - from));
-    const ease = flipping && !from ? t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2 : t => 1 - (1 - t) ** 3;
+    const ease = flipping && to ? flipEase(from) : t => 1 - (1 - t) ** 3;
     for (let t = 0; t < 1 && busy < 2;) {
       await Promise.race([new Promise(requestAnimationFrame), sleep(100)]);
       t = Math.min(1, (performance.now() - t0) / ms);
@@ -587,6 +587,7 @@ async function looksVertical() {
 }
 
 function closeViews() {
+  $('tip').hidden = true;
   save();
   epoch++;
   dropViews();
@@ -845,7 +846,7 @@ hit.addEventListener('pointermove', e => {
   const end = f > 0 ? cur.u === units.length - 1 && cur.l === count(cur.u) - 1 : cur.u === 0 && cur.l === 0;
   if (end) f *= 0.2;
   if (f && !end && flipping?.dir !== Math.sign(f)) { if (flipping) endFlip(); startFlip(Math.sign(f)); }
-  paint(dragF = clamp(f, -1, 1));
+  paint(dragF = end ? f : holdBack(clamp(f, -1, 1)));
 });
 function release(e, cancel) {
   if (!press) return;
@@ -861,7 +862,8 @@ function release(e, cancel) {
   }
   if (zoom > 1 || busy) { dragF = 0; return; }
   const speed = Math.abs(dx) / (performance.now() - p.t);
-  if (Math.abs(dx) > W * 0.12 || (Math.abs(dx) > 24 && speed > 0.4)) turn((dx > 0) === rtl ? 1 : -1);
+  const need = flipping && settings.flipStyle === 'thumb' ? 30 : W * 0.12; // 親指で送る動きは、少しずらして離すだけでめくれる
+  if (Math.abs(dx) > need || (Math.abs(dx) > 24 && speed > 0.4)) turn((dx > 0) === rtl ? 1 : -1);
   else enqueue(() => animate(dragF, 0));
 }
 hit.addEventListener('pointerup', e => release(e, false));
@@ -985,7 +987,8 @@ $('settings').addEventListener('change', e => {
   applySettings();
   relayout();
 });
-$('flip').addEventListener('change', () => { settings.flip = $('flip').checked; $('flip').blur(); saveSettings(); prepareSpares(); });
+$('flip').addEventListener('change', () => { settings.flip = $('flip').checked; $('flip').blur(); saveSettings(); applySettings(); prepareSpares(); });
+$('flipStyle').addEventListener('change', e => { settings.flipStyle = e.target.value; e.target.blur(); saveSettings(); });
 $('scale').addEventListener('input', () => { $('scaleVal').textContent = Math.round($('scale').value * 100) + '%'; });
 $('settings').addEventListener('submit', e => e.preventDefault());
 function applySettings() {
@@ -993,6 +996,7 @@ function applySettings() {
   document.body.dataset.paper = settings.theme;
   document.body.toggleAttribute('data-tint', settings.tint);
   $('flip').checked = settings.flip;
+  $('flipStyle').hidden = !settings.flip;
   $('tint').checked = settings.tint;
   $('scale').value = settings.scale;
   $('scaleVal').textContent = Math.round(settings.scale * 100) + '%';
@@ -1003,7 +1007,7 @@ function applySettings() {
     if (on) label = b.textContent;
   }
   $('fontVal').textContent = label;
-  for (const i of $('settings').querySelectorAll('[type=radio]')) i.checked = settings[i.name] === i.value;
+  for (const i of document.querySelectorAll('.seg [type=radio]')) i.checked = settings[i.name] === i.value;
 }
 
 // マウスの「戻る」「進む」ボタン: 戻る=前のページ、進む=次のページ(本の進む向きによらない)
