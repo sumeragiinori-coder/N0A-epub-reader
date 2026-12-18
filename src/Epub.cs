@@ -44,6 +44,7 @@ public sealed partial class Epub : IDisposable
     public string Token { get; } = Guid.NewGuid().ToString("N")[..12];
     public string Title { get; private set; } = "";
     public string Author { get; private set; } = "";
+    public string Publisher { get; private set; } = "";
     public string Dir { get; private set; } = "";
     public string? CoverPath { get; private set; }
     public List<Section> Sections { get; } = [];
@@ -179,6 +180,7 @@ public sealed partial class Epub : IDisposable
         Title = Clean(Els(pkg, "title").FirstOrDefault()?.Value ?? "");
         if (Title == "") Title = fallbackTitle;
         Author = string.Join("、", Els(pkg, "creator").Select(x => Clean(x.Value)).Where(x => x != "").Distinct());
+        Publisher = Clean(Els(pkg, "publisher").FirstOrDefault()?.Value ?? "");
         var uidRef = Attr(pkg, "unique-identifier");
         uid = (Els(pkg, "identifier").FirstOrDefault(x => Attr(x, "id") == uidRef) ?? Els(pkg, "identifier").FirstOrDefault())?.Value ?? "";
 

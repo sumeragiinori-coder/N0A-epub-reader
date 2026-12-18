@@ -174,6 +174,8 @@ public sealed class MainForm : Form
             {
                 case "init":
                     loaded = true;
+                    // 本を開いたまま閉じていたら、その本の続きから始める
+                    if (startPath == null && (string?)store.Load("session.json")?["path"] is { } last && File.Exists(last)) startPath = last;
                     result = new { settings = store.Load("settings.json"), library = Library(), start = startPath };
                     startPath = null;
                     if (script != null) _ = web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(script));
@@ -184,7 +186,8 @@ public sealed class MainForm : Form
                     break;
                 case "drop": result = e.AdditionalObjects.OfType<CoreWebView2File>().FirstOrDefault()?.Path; break;
                 case "open": result = await OpenBook((string)m["path"]!); break;
-                case "close": CloseBook(); result = Library(); break;
+                case "close": CloseBook(); SaveSession(); result = Library(); break;
+                case "library": result = Library(); break;
                 case "save": SaveBook(m["state"]!.DeepClone(), (string)m["id"]!); break;
                 case "settings": store.Save("settings.json", m["value"]!.DeepClone()); break;
                 case "forget":
@@ -235,6 +238,7 @@ public sealed class MainForm : Form
         var b = await Task.Run(() => new Epub(path));
         CloseBook();
         (book, currentPath) = (b, path);
+        SaveSession();
         Text = $"{b.Title} - {AppName}";
         var cover = await Task.Run(() => SaveCover(b));
         var lib = Library();
@@ -243,11 +247,14 @@ public sealed class MainForm : Form
         lib.Insert(0, new JsonObject
         {
             ["id"] = b.Id, ["path"] = path, ["title"] = b.Title, ["author"] = b.Author,
-            ["cover"] = cover, ["progress"] = old?["progress"]?.DeepClone() ?? 0,
+            ["publisher"] = b.Publisher, ["cover"] = cover, ["progress"] = old?["progress"]?.DeepClone() ?? 0,
+            ["pages"] = old?["pages"]?.DeepClone(), ["size"] = new FileInfo(path).Length, ["last"] = DateTime.UtcNow.ToString("o"),
         });
         store.Save("library.json", lib);
         return new { b.Id, b.Title, b.Author, b.Dir, b.Sections, b.Toc, Base = $"/book/{b.Token}/", State = store.Load($"books/{b.Id}.json") };
     }
+
+    void SaveSession() => store.Save("session.json", new JsonObject { ["path"] = currentPath });
 
     void SaveBook(JsonNode state, string id)
     {
@@ -255,6 +262,8 @@ public sealed class MainForm : Form
         var lib = Library();
         if (lib.FirstOrDefault(x => (string?)x!["id"] == id) is not { } x) return;
         x["progress"] = state["progress"]?.DeepClone();
+        if (state["pages"] is { } pages) x["pages"] = pages.DeepClone();
+        x["last"] = DateTime.UtcNow.ToString("o");
         store.Save("library.json", lib);
     }
 

@@ -40,7 +40,7 @@ function toast(text, ms = 2200) {
 }
 
 // ---------- 状態 ----------
-let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc' };
+let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, tint: false };
 let book = null;          // 開いている本
 let rtl = false;          // 右から左へ進む本か
 let units = [], unitOf = [];
@@ -89,8 +89,12 @@ function addStyle(doc, css) {
   doc.documentElement.append(s);
 }
 
+const newView = cls => { const v = el('div', { className: 'view' + cls }); v.style.visibility = 'hidden'; return v; };
+const addTint = v => v.append(el('div', { className: 'tint' }));
+
 const themeCss = () => {
-  const c = { sepia: ['#3a2f20', '#7a4c1e'], dark: ['#cdd3d5', '#7cc3d6'] }[settings.theme];
+  if (settings.theme === 'paper' || settings.theme === 'warm') return 'html,body,body *{background-color:transparent!important}';
+  const c = { dark: ['#cdd3d5', '#7cc3d6'] }[settings.theme];
   return c ? `html,body,body *{color:${c[0]}!important;background-color:transparent!important;border-color:currentColor!important}body a,body a *{color:${c[1]}!important}` : '';
 };
 
@@ -102,8 +106,7 @@ class TextView {
   constructor(unit, parent) {
     this.s = unit.secs[0];
     this.k = unit.k;
-    this.el = el('div', { className: 'view' + (this.k === 2 ? ' two' : '') });
-    this.el.style.visibility = 'hidden';
+    this.el = newView(this.k === 2 ? ' two' : '');
     parent.append(this.el);
   }
 
@@ -115,6 +118,7 @@ class TextView {
     this.w = w;
     this.frame = makeFrame(this.el, w, h);
     this.frame.style.transform = `scale(${this.scale})`;
+    addTint(this.el);
     const doc = this.doc = await loadFrame(this.frame, book.sections[this.s].url);
     const win = this.frame.contentWindow;
 
@@ -202,7 +206,11 @@ ${themeCss()}`);
 
   offsetOf(frag) {
     const t = this.doc.getElementById(frag) || this.doc.getElementsByName(frag)[0];
-    if (!t) return 0;
+    return t ? this.offsetIn(t) : 0;
+  }
+
+  // 要素 t の中、またはその後ろで最初に現れる文字の位置
+  offsetIn(t) {
     let lo = 0, hi = this.nodes.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1, n = this.nodes[mid].n;
@@ -222,12 +230,15 @@ ${themeCss()}`);
   info() {
     const frags = {};
     for (const t of book.flat) if (t.s === this.s && t.frag) frags[t.frag] = this.offsetOf(t.frag);
-    return { n: this.n, starts: this.starts, frags };
+    const info = { n: this.n, starts: this.starts, frags };
+    if (book.auto) Object.assign(info, { heads: findHeads(this), first: this.excerpt(0, 20) });
+    return info;
   }
 
+  scroll(local) { this.frame.contentWindow.scrollTo((this.rtl ? -1 : 1) * local * this.w, 0); }
   render(local) {
     const c = clamp(local, 0, this.n - 1);
-    this.frame.contentWindow.scrollTo((this.rtl ? -1 : 1) * c * this.w, 0);
+    this.scroll(c);
     place(this.el, local - c);
   }
   destroy() { this.el.remove(); }
@@ -239,8 +250,7 @@ class ImageView {
     this.secs = unit.secs;
     this.n = 1;
     this.starts = [0];
-    this.el = el('div', { className: 'view' });
-    this.el.style.visibility = 'hidden';
+    this.el = newView('');
     parent.append(this.el);
   }
 
@@ -261,10 +271,12 @@ class ImageView {
       addStyle(doc, p.image ? SINGLE_CSS : 'html,body{margin:0;overflow:hidden!important}');
       if (p.image) for (const svg of doc.querySelectorAll('svg')) if (svg.getAttribute('preserveAspectRatio') === 'none') svg.removeAttribute('preserveAspectRatio');
     }));
+    addTint(this.el);
   }
   offsetOf() { return 0; }
   excerpt() { return ''; }
   info() { return { n: 1, starts: [0], frags: {} }; }
+  scroll() {}
   render(local) { place(this.el, local); }
   destroy() { this.el.remove(); }
 }
@@ -334,7 +346,7 @@ const pageText = (u, l) => {
   const a = units[u].p + l * units[u].k;
   return units[u].k === 2 ? `${a}–${a + 1}` : `${a}`;
 };
-const tocLoc = t => ({ s: t.s, o: t.frag ? measured[t.s]?.frags[t.frag] ?? 0 : 0 });
+const tocLoc = t => ({ s: t.s, o: t.o ?? (t.frag ? measured[t.s]?.frags[t.frag] ?? 0 : 0) });
 function chapterAt(u, l) {
   let hit = -1;
   const g = units[u].g + l;
@@ -345,7 +357,8 @@ function chapterAt(u, l) {
 // 全ページ数を出すため、裏で1章ずつ組んで数える
 async function measureAll() {
   const my = epoch, b = book;
-  for (let s = 0; s < book.sections.length; s++) {
+  for (let s = 0; s < b.sections.length; s++) {
+    if (my !== epoch || b !== book) return;
     if (units[unitOf[s]].image || measured[s]) continue;
     while (busy > 0 || press) { await sleep(60); if (my !== epoch || b !== book) return; }
     const v = makeView(units[unitOf[s]], $('probe'));
@@ -359,10 +372,13 @@ async function measureAll() {
       send('log', { text: `計測失敗 ${b.sections[s].path}: ${e.message}` });
     } finally { v.destroy(); }
     refreshTotals();
+    refreshToc(false);
     updateSeek();
     await sleep(0);
   }
+  if (my !== epoch || b !== book) return;
   refreshTotals();
+  refreshToc(true);
   updateUi();
   save();
 }
@@ -396,6 +412,7 @@ async function ensure(u) {
 }
 
 function dropViews() {
+  dropSpares();
   for (const p of pool.values()) p.view.destroy();
   pool.clear();
 }
@@ -412,12 +429,14 @@ function render(f = 0) {
 }
 
 function settle(keepAnchor) {
+  if (wrapFrom && (cur.u !== units.length - 1 || cur.l !== count(cur.u) - 1)) { wrapFrom = 0; hideToast(); }
   if (!keepAnchor) anchor = locatorAt(cur.u, cur.l);
   for (const [u, p] of pool) if (Math.abs(u - cur.u) > 1) { p.view.destroy(); pool.delete(u); }
   render();
   updateUi();
   save();
-  for (const u of [cur.u + 1, cur.u - 1]) if (units[u]) ensure(u).then(() => { if (!busy && !press) render(); }, () => {});
+  const near = [cur.u + 1, cur.u - 1].filter(u => units[u]).map(u => ensure(u).then(() => { if (!busy && !press) render(); }, () => {}));
+  Promise.all(near).then(() => prepareSpares());
 }
 
 async function show(u, pickLocal, keepAnchor) {
@@ -431,32 +450,47 @@ async function show(u, pickLocal, keepAnchor) {
 }
 
 let dragF = 0;
-const turn = dir => enqueue(async () => {
+// 最後のページでもう一度送ると最初へ戻る。連打や押しっぱなしの勢いでは戻らないように、案内を出してから少し間を置いた操作だけを数える
+let wrapFrom = 0;
+const turn = (dir, held) => { const asked = performance.now(); return enqueue(async () => {
   if (!book) return;
   const inside = cur.l + dir >= 0 && cur.l + dir < count(cur.u);
   const target = inside ? cur.u : cur.u + dir;
   if (!units[target]) {
     await animate(dragF, 0);
-    toast(dir > 0 ? '最後のページです' : '最初のページです', 1200);
-    return;
+    if (dir < 0) return toast('最初のページです', 1200);
+    if (wrapFrom && !held && asked > wrapFrom + 450 && asked < wrapFrom + 8000) {
+      wrapFrom = 0;
+      hideToast();
+      remember();
+      return show(0, () => 0);
+    }
+    if (!wrapFrom || asked >= wrapFrom + 8000) wrapFrom = performance.now();
+    return toast('最後のページです。もう一度送ると、最初のページへ戻ります', 8000);
   }
   const v = await ensure(target);
+  if (settings.flip && zoom === 1 && flipping?.dir !== dir && busy < 2) {
+    if (!startFlip(dir)) { await Promise.race([prepareSpares(true), sleep(700)]); startFlip(dir); }
+  }
   await animate(dragF, dir);
   cur = { u: target, l: inside ? cur.l + dir : dir > 0 ? 0 : v.n - 1 };
   if (zoom > 1) setPan(panX, 0);
   settle();
-});
+}); };
 
 async function animate(from, to) {
   dragF = 0;
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) {
-    const t0 = performance.now(), ms = 190 * Math.max(0.4, Math.abs(to - from));
+  // めくる動きは自分でスイッチを入れて使うものなので、Windows の「アニメーション効果」がオフでも動かす
+  if ((flipping || !matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden) {
+    const t0 = performance.now(), ms = (flipping ? 680 : 190) * Math.max(0.4, Math.abs(to - from));
+    const ease = flipping && !from ? t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2 : t => 1 - (1 - t) ** 3;
     for (let t = 0; t < 1 && busy < 2;) {
       await Promise.race([new Promise(requestAnimationFrame), sleep(100)]);
       t = Math.min(1, (performance.now() - t0) / ms);
-      render(from + (to - from) * (1 - (1 - t) ** 3));
+      paint(from + (to - from) * ease(t));
     }
   }
+  if (flipping) endFlip();
   render(to);
 }
 
@@ -524,8 +558,11 @@ const openBook = path => enqueue(async () => {
   book = b;
   book.flat = [];
   (function walk(list, depth) { for (const t of list) { book.flat.push(Object.assign(t, { depth })); walk(t.children, depth + 1); } })(b.toc, 0);
-  if (!book.flat.length) book.flat = b.sections.map((_, s) => ({ label: `${s + 1}`, s, frag: '', depth: 0 }));
   const st = b.state || {};
+  // 目次がない、または1項目しかない本は、見出しから自動で作る。一度作ったら保存しておく
+  book.auto = book.flat.filter(t => t.s >= 0).length < 2;
+  book.tocDone = !book.auto || !!st.autoToc;
+  if (book.auto) book.flat = st.autoToc || [];
   folds = st.folds || [];
   marks = st.marks || [];
   anchor = b.sections[st.pos?.s] ? st.pos : { s: 0, o: 0 };
@@ -536,6 +573,7 @@ const openBook = path => enqueue(async () => {
   rtl = b.dir === 'rtl' || await looksVertical();
   document.body.classList.toggle('rtl', rtl);
   buildToc();
+  loadSideShelf();
   relayout();
 });
 
@@ -556,22 +594,24 @@ function closeViews() {
   measureCache.clear();
   measured = [];
   history = [];
+  wrapFrom = 0;
+  hideToast();
   book = null;
 }
 const goHome = () => enqueue(async () => {
   closeViews();
   if (document.body.classList.contains('full')) toggleFull();
   document.body.classList.add('home');
-  $('title').textContent = '本棚';
+  $('title').textContent = '書架';
   showStatus();
-  buildShelf(await rpc('close'));
+  buildShelf($('shelf'), await rpc('close'));
 });
 
 function save() {
   if (!book || !units.length) return;
   const g = units[cur.u] ? units[cur.u].g + cur.l : 0;
   const progress = book.screens > 1 ? Math.round(g / (book.screens - 1) * 100) : 100;
-  send('save', { id: book.id, state: { title: book.title, pos: anchor, progress, folds, marks } });
+  send('save', { id: book.id, state: { title: book.title, pos: anchor, progress, pages: book.exact ? book.pages : undefined, folds, marks, autoToc: book.auto && book.tocDone ? book.flat : undefined } });
 }
 const saveSettings = () => send('settings', { value: settings });
 
@@ -609,6 +649,7 @@ function updateSeek() {
   $('track').setAttribute('aria-valuemax', book.screens);
   $('track').setAttribute('aria-valuenow', g + 1);
   $('track').setAttribute('aria-valuetext', $('count').textContent);
+  updateChapters(g);
   $('folds').replaceChildren(...folds.map(f => {
     const p = locate(f);
     const b = el('button', { title: `折り目 ${pageText(p.u, p.l)}ページ(右クリックで外す)` });
@@ -619,10 +660,39 @@ function updateSeek() {
   }));
 }
 
+// シークバーに重ねる目次の区切りと、その下の章の名前
+let chapterKey = '';
+function updateChapters(g) {
+  const width = track.clientWidth, list = book.flat.filter(t => t.s >= 0).map(t => ({ t, g: globalOf(tocLoc(t)) }));
+  const top = list.length ? Math.min(...list.map(x => x.t.depth)) : 0, tops = list.filter(x => x.t.depth === top);
+  const key = [width, rtl, book.screens, book.id, ...list.map(x => x.g + x.t.label)].join();
+  if (key !== chapterKey) {
+    chapterKey = key;
+    $('ticks').replaceChildren(...list.filter(x => x.g > 0).map(x => {
+      const i = el('i', { className: x.t.depth > top ? 'sub' : '' });
+      i.style.left = posCss(ratio(x.g));
+      return i;
+    }));
+    $('chaps').replaceChildren(...tops.flatMap((x, i) => {
+      const a = ratio(x.g), b = i + 1 < tops.length ? ratio(tops[i + 1].g) : 1, w = (b - a) * width;
+      if (w < 36) return []; // 狭くて読めない区切りは、名前を出さない(マウスを乗せると案内に出る)
+      const e = el('button', { textContent: x.t.label, title: x.t.label });
+      e.tabIndex = -1;
+      e.dataset.from = x.g;
+      e.dataset.to = i + 1 < tops.length ? tops[i + 1].g : Infinity;
+      Object.assign(e.style, { left: posCss(rtl ? b : a), width: w - 2 + 'px' });
+      e.onclick = () => goToc(x.t);
+      return [e];
+    }));
+  }
+  for (const e of $('chaps').children) e.classList.toggle('on', g >= +e.dataset.from && g < +e.dataset.to);
+}
+
 function showStatus() {
   const ready = !book || book.exact;
   $('status').replaceChildren(el('span', { className: 'dot' + (ready ? ' on' : '') }), ready ? '準備完了' : 'ページ数を計算中');
   $('homeBtn').classList.toggle('active', !book);
+  $('homeBtn').textContent = book ? '本を閉じて書架へ' : '書架';
   $('side').classList.toggle('hidden', !settings.side);
 }
 
@@ -636,7 +706,10 @@ function updateUi() {
   $('backBtn').hidden = !history.length;
   showStatus();
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === settings.tab);
+  $('sideShelf').hidden = settings.tab !== 'shelf';
   $('toc').hidden = settings.tab !== 'toc';
+  $('tocNote').hidden = settings.tab !== 'toc' || !book.auto;
+  $('tocNote').textContent = book.tocDone ? '目次のない本なので、見出しなどから自動で作りました。' : '目次のない本なので、見出しを探しています…';
   $('marks').hidden = settings.tab !== 'marks';
 
   const now = chapterAt(cur.u, cur.l);
@@ -649,14 +722,27 @@ function updateUi() {
   if (!$('marks').contains(document.activeElement)) buildMarks();
 }
 
+// 自動目次は、章の計測が進むのに合わせて増えていく
+function refreshToc(done) {
+  if (!book.auto || book.tocDone) return;
+  const list = assembleToc(book.sections, measured, done);
+  if (list.length === book.flat.length && !done) return;
+  book.flat = list;
+  book.tocDone = done;
+  buildToc();
+  if (!done) updateUi();
+}
+
 function buildToc() {
   $('toc').replaceChildren(...book.flat.map(t => {
     const b = el('button', { className: 'item toc', disabled: t.s < 0 }, el('span', { textContent: t.label }), el('em'));
     b.style.paddingLeft = 10 + t.depth * 14 + 'px';
-    b.onclick = () => goFrag(t.s, t.frag);
+    b.onclick = () => goToc(t);
     return b;
   }));
 }
+
+const goToc = t => t.o == null ? goFrag(t.s, t.frag) : goLoc({ s: t.s, o: t.o });
 
 function buildMarks() {
   if (!marks.length) return $('marks').replaceChildren(el('div', { className: 'none', textContent: 'ブックマークはまだありません。読んでいるページで B キーか上の「ブックマーク」を押すと、ここに並びます。' }));
@@ -673,17 +759,27 @@ function buildMarks() {
   }));
 }
 
-function buildShelf(list) {
-  $('empty').hidden = list.length > 0;
-  $('shelf').replaceChildren(...list.map(x => {
-    const cover = el('div', { className: 'cover' }, x.cover ? el('img', { src: `/cover/${x.id}.jpg`, alt: '' }) : el('span', { textContent: x.title }));
-    const b = el('button', { className: 'book', title: x.path }, cover, el('b', { textContent: x.title }), el('small', { textContent: x.author || '' }), el('small', { textContent: x.progress ? `${x.progress}% まで` : '未読' }));
-    b.onclick = () => openBook(x.path);
-    const del = el('button', { className: 'del btn ghost', textContent: '外す', title: '本棚から外す(ファイルや読書記録は消えません)' });
-    del.onclick = async () => buildShelf(await rpc('forget', { id: x.id }));
-    return el('li', {}, b, del);
+// 書架のリスト。左に表紙、右に本の情報
+function buildShelf(ul, list) {
+  if (ul === $('shelf')) $('empty').hidden = list.length > 0;
+  const day = t => new Date(t).toLocaleDateString('ja-JP-u-ca-gregory', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const line = (...parts) => { const t = parts.filter(Boolean).join('・'); return t ? [el('small', { textContent: t, title: t })] : []; };
+  ul.replaceChildren(...list.map(x => {
+    const cover = el('span', { className: 'cover' }, x.cover ? el('img', { src: `/cover/${x.id}.jpg`, alt: '' }) : el('span', { textContent: x.title }));
+    const done = el('i');
+    done.style.width = (x.progress || 0) + '%';
+    const info = el('span', { className: 'info' }, el('b', { textContent: x.title }), ...line(x.author), ...line(x.publisher),
+      ...line(x.pages && `${x.pages}ページ`, x.size && (x.size < 1e6 ? `${Math.ceil(x.size / 1e3)}KB` : `${(x.size / 1e6).toFixed(1)}MB`)),
+      el('span', { className: 'bar' }, done), ...line(x.progress ? `${x.progress}%` : '未読', x.last && `${day(x.last)} に読書`));
+    const b = el('button', { className: 'book', title: x.path }, cover, info);
+    b.onclick = () => { if (book?.id !== x.id) openBook(x.path); };
+    const del = el('button', { className: 'del iconbtn', title: '書架から外す(ファイルや読書記録は消えません)', innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' });
+    del.setAttribute('aria-label', '書架から外す');
+    del.onclick = async () => buildShelf(ul, await rpc('forget', { id: x.id }));
+    return el('li', { className: book?.id === x.id ? 'now' : '' }, b, del);
   }));
 }
+const loadSideShelf = async () => buildShelf($('sideShelf'), await rpc('library'));
 
 // ---------- 拡大 ----------
 let zoom = 1, panX = 0, panY = 0;
@@ -748,14 +844,15 @@ hit.addEventListener('pointermove', e => {
   let f = dx / W * (rtl ? 1 : -1);
   const end = f > 0 ? cur.u === units.length - 1 && cur.l === count(cur.u) - 1 : cur.u === 0 && cur.l === 0;
   if (end) f *= 0.2;
-  render(dragF = clamp(f, -1, 1));
+  if (f && !end && flipping?.dir !== Math.sign(f)) { if (flipping) endFlip(); startFlip(Math.sign(f)); }
+  paint(dragF = clamp(f, -1, 1));
 });
 function release(e, cancel) {
   if (!press) return;
   const p = press, dx = e.clientX - p.x;
   press = null;
   hit.classList.remove('drag');
-  if (cancel) { dragF = 0; return render(); }
+  if (cancel) { dragF = 0; return paint(0); }
   if (!p.moved) {
     const a = linkAt(e.clientX, e.clientY);
     if (a) return follow(a);
@@ -801,7 +898,7 @@ function showTip(e) {
   return g;
 }
 track.addEventListener('pointerdown', e => {
-  if (e.button || !book || e.target.closest('#folds button')) return;
+  if (e.button || !book || e.target.closest('#folds button,#chaps button')) return;
   track.setPointerCapture(e.pointerId);
   seeking = true;
   $('thumb').style.left = posCss(ratio(showTip(e)));
@@ -876,21 +973,27 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-tab]');
   if (!e.target.closest('#settings,#setBtn')) $('settings').classList.remove('open');
   if (!b) return;
-  if (b.dataset.tab) { settings.tab = b.dataset.tab; saveSettings(); updateUi(); } else actions[b.dataset.act]();
+  if (b.dataset.tab) { settings.tab = b.dataset.tab; saveSettings(); updateUi(); if (settings.tab === 'shelf') loadSideShelf(); } else actions[b.dataset.act]();
   if (e.detail) b.blur(); // クリック後のスペースキーがボタンに取られないようにする
 });
 $('settings').addEventListener('change', e => {
   if (e.target.id === 'fontFind') return;
+  if (e.target.id === 'tint') { settings.tint = e.target.checked; saveSettings(); return applySettings(); }
   if (e.target.id === 'scale') return setScale(+e.target.value);
   settings[e.target.name] = e.target.value;
   saveSettings();
   applySettings();
   relayout();
 });
+$('flip').addEventListener('change', () => { settings.flip = $('flip').checked; $('flip').blur(); saveSettings(); prepareSpares(); });
 $('scale').addEventListener('input', () => { $('scaleVal').textContent = Math.round($('scale').value * 100) + '%'; });
 $('settings').addEventListener('submit', e => e.preventDefault());
 function applySettings() {
+  if (settings.theme === 'sepia') settings.theme = 'warm'; // 1.1 までの設定
   document.body.dataset.paper = settings.theme;
+  document.body.toggleAttribute('data-tint', settings.tint);
+  $('flip').checked = settings.flip;
+  $('tint').checked = settings.tint;
   $('scale').value = settings.scale;
   $('scaleVal').textContent = Math.round(settings.scale * 100) + '%';
   let label = settings.font || '本の指定';
@@ -913,7 +1016,7 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
 document.addEventListener('keydown', e => {
   // マウスの設定ソフトによっては、戻る・進むボタンがキー入力として届く
   const page = { BrowserBack: -1, BrowserForward: 1 }[e.key] || (e.altKey && { ArrowLeft: -1, ArrowRight: 1 }[e.key]);
-  if (page) { e.preventDefault(); if (book && !(e.repeat && busy > 1)) turn(page); return; }
+  if (page) { e.preventDefault(); if (book && !(e.repeat && busy > 1)) turn(page, e.repeat); return; }
   if (e.target.matches('input:not([type=radio],[type=range])')) { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
   if (e.ctrlKey) {
     const a = { o: 'open', '+': 'zoomIn', ';': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'zoomReset' }[e.key.toLowerCase()];
@@ -923,9 +1026,9 @@ document.addEventListener('keydown', e => {
   if (!book || e.altKey || (e.target.matches('input') && e.key !== 'Escape')) return;
   if (e.key === ' ' && e.target.closest('button')) return;
   const run = {
-    ArrowLeft: () => turn(rtl ? 1 : -1), ArrowRight: () => turn(rtl ? -1 : 1),
-    ArrowDown: () => turn(1), PageDown: () => turn(1), ArrowUp: () => turn(-1), PageUp: () => turn(-1),
-    ' ': () => turn(e.shiftKey ? -1 : 1), Home: () => goGlobal(0), End: () => goGlobal(book.screens - 1),
+    ArrowLeft: () => turn(rtl ? 1 : -1, e.repeat), ArrowRight: () => turn(rtl ? -1 : 1, e.repeat),
+    ArrowDown: () => turn(1, e.repeat), PageDown: () => turn(1, e.repeat), ArrowUp: () => turn(-1), PageUp: () => turn(-1),
+    ' ': () => turn(e.shiftKey ? -1 : 1, e.repeat), Home: () => goGlobal(0), End: () => goGlobal(book.screens - 1),
     f: toggleFold, b: toggleMark, t: actions.side, F11: toggleFull, Backspace: goBack,
     Escape: () => { if ($('settings').classList.contains('open')) $('settings').classList.remove('open'); else if (zoom > 1) setZoom(1); else if (document.body.classList.contains('full')) toggleFull(); },
   }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -958,8 +1061,8 @@ addEventListener('drop', async e => {
 rpc('init').then(r => {
   Object.assign(settings, r.settings);
   applySettings();
-  $('title').textContent = '本棚';
+  $('title').textContent = '書架';
   showStatus();
-  buildShelf(r.library);
+  buildShelf($('shelf'), r.library);
   if (r.start) openBook(r.start);
 });

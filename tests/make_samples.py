@@ -107,6 +107,27 @@ write("drm.epub", {"content.opf": opf("DRM", item("a", "a.xhtml"), ref("a")), "a
                    "META-INF/encryption.xml": '<encryption><EncryptedData><EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/><CipherData><CipherReference URI="OEBPS/a.xhtml"/></CipherData></EncryptedData></encryption>'})
 print(*sorted(p.name for p in out.iterdir()))
 
+# --- 目次のない本(見出しタグあり/「第◯章」の行だけ/区切りの手がかりなし) ---
+def notoc(name, title, bodies):
+    files = {"style.css": "html{writing-mode:vertical-rl}.big{font-size:1.6em}"}
+    items, spine = item("css", "style.css", "text/css"), ""
+    for i, b in enumerate(bodies):
+        files[f"t{i}.xhtml"] = page(b, "style.css")
+        items += item(f"t{i}", f"t{i}.xhtml")
+        spine += ref(f"t{i}")
+    files["content.opf"] = opf(title, items, spine)
+    write(name, files)
+
+
+text = "".join(f"<p>{para}</p>" for _ in range(25))
+notoc("notoc_h.epub", "見出しタグの本", [f"<h1><ruby>第{i}章<rt>だい</rt></ruby>　旅</h1>{text}<h2>その{i}の二</h2>{text}" for i in range(1, 5)])
+notoc("notoc_p.epub", "章の行だけの本", [
+    "<p>目次</p>" + "".join(f"<p>第{k}章　あらすじ</p>" for k in "一二三四五六"),
+    f"<p>プロローグ</p>{text}<p>第一章　出発</p>{text}<p>第一章のことを思い出した。</p>{text}",
+    f"<p>第二章　山の中</p>{text}<p class='big'>雨の夜</p>{text}<p>「第三章」</p>{text}",
+    f"<p>第三章</p>{text}<p>あとがき</p>{text}"])
+notoc("notoc_none.epub", "手がかりのない本", [f"<p>{i}番目の書き出しの文です。</p>{text}" for i in range(1, 4)])
+
 # --- 解析を長引かせる細工をした本 ---
 evil = {"content.opf": opf("細工", "".join(item(f"e{i}", f"e{i}.xhtml") for i in range(5)), "".join(ref(f"e{i}") for i in range(5)))}
 for i, junk in enumerate(("<!--", "<title>", "<meta ", "<a '", "<img src='")):
