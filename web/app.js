@@ -249,6 +249,7 @@ ${themeCss()}`);
 class ImageView {
   constructor(unit, parent) {
     this.secs = unit.secs;
+    this.solo = unit.solo;                                  // 1枚だけのとき、本の中では左右どちらのページか(-1=左, 1=右)
     this.n = 1;
     this.starts = [0];
     this.el = newView('');
@@ -262,11 +263,14 @@ class ImageView {
       return { s, image, w: size[0], h: size[1] };
     });
     if (rtl) pages.reverse();
-    const height = Math.min(H, W / pages.reduce((a, p) => a + p.w / p.h, 0));
-    let x = (W - pages.reduce((a, p) => a + height * p.w / p.h, 0)) / 2;
+    // 見開きの2枚は、綴じ目がいつも画面の中央に来るように並べる
+    const height = Math.min(H, ...pages.map(p => W / pages.length * p.h / p.w));
+    let x = W / 2 - height * pages[0].w / pages[0].h / (pages.length === 1 ? 2 : 1);
+    this.rects = [];
     await Promise.all(pages.map(async p => {
       const f = makeFrame(this.el, p.w, p.h), z = height / p.h;
       f.style.transform = `translate(${x}px,${(H - height) / 2}px) scale(${z})`;
+      this.rects.push({ x, y: (H - height) / 2, w: p.w * z, h: height });
       x += p.w * z;
       const doc = await loadFrame(f, book.sections[p.s].url);
       addStyle(doc, p.image ? SINGLE_CSS : 'html,body{margin:0;overflow:hidden!important}');
@@ -295,13 +299,14 @@ function buildUnits() {
   spread = settings.spread === 'auto' ? W > H * 1.15 : settings.spread === '2';
   units = [];
   unitOf = [];
-  const push = (secs, image) => {
+  const side1 = rtl ? 1 : -1; // 見開きで先に読む側
+  const push = (secs, image, solo = -side1) => {
     for (const s of secs) unitOf[s] = units.length;
-    units.push({ secs, image, k: image ? secs.length : spread ? 2 : 1 });
+    units.push({ secs, image, solo, k: image ? secs.length : spread ? 2 : 1 });
   };
   const first = rtl ? 'right' : 'left';
   let wait = -1;
-  const flush = () => { if (wait >= 0) push([wait], true); wait = -1; };
+  const flush = () => { if (wait >= 0) push([wait], true, side1); wait = -1; };
   book.sections.forEach((sec, i) => {
     if (!sec.fixed) { flush(); return push([i], sec.image); }
     const alone = !spread || sec.side === 'center' || sec.w > sec.h || (i === 0 && sec.side !== first);

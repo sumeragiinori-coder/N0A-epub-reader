@@ -93,11 +93,11 @@ body:not(.home) #scroll { display: none; }
 [data-tint][data-paper=dark] .tint { background: var(--idle); }
 [data-tint][data-paper=light] .tint { display: none; }
 /* めくる動きの影 */
-.fx { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; transform-origin: 0 50%; }
-.fx.shade, .fx.tone { inset: 0; transform-origin: 0 0; }
-.fold { position: absolute; left: 0; top: 0; transform-origin: 0 50%; background: linear-gradient(90deg, #1f2a3d42, #1f2a3d14 14%, #ffffff59 34%, #ffffff1f 58%, #1f2a3d12 82%, transparent); }
-.fx.under { background: linear-gradient(90deg, #1f2a3d61, #1f2a3d1f 45%, transparent); }
-.fx.cast { mask-image: linear-gradient(transparent, #000 24px calc(100% - 24px), transparent); background: linear-gradient(90deg, #1f2a3d4d, #1f2a3d14 50%, transparent); }
+.fx { position: absolute; inset: 0; visibility: hidden; pointer-events: none; transform-origin: 0 0; }
+.fx > div { position: absolute; left: 0; top: 0; transform-origin: 0 50%; }
+.fx.shade > div { background: linear-gradient(90deg, #1f2a3d42, #1f2a3d14 14%, #ffffff59 34%, #ffffff1f 58%, #1f2a3d12 82%, transparent); }
+.fx.under > div { background: linear-gradient(90deg, #1f2a3d61, #1f2a3d1f 45%, transparent); }
+.fx.cast > div { mask-image: linear-gradient(transparent, #000 24px calc(100% - 24px), transparent); background: linear-gradient(90deg, #1f2a3d4d, #1f2a3d14 50%, transparent); }
 .view iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: transparent; color-scheme: light; }
 .view.two::after { content: ""; position: absolute; inset: 0 calc(50% - 16px); background: linear-gradient(90deg, transparent, var(--crease) 50%, transparent); pointer-events: none; }
 #hit { position: absolute; inset: 0; touch-action: none; }

@@ -5,7 +5,7 @@
   const idle = async () => { await sleep(60); while (busy || press || (book && !book.exact)) await sleep(20); };
   const g = () => units[cur.u].g + cur.l;
   const ready = async dir => { await prepareSpares(); const t = performance.now(); while (!startFlip(dir)?.enough) { if (performance.now() - t > 8000) throw new Error('準備できない'); await sleep(30); } };
-  const clean = id => ok(id + ' 後始末', [...document.querySelectorAll('#pages *')].filter(e => e.parentElement.id === 'pages' && getComputedStyle(e).visibility === 'visible').length === 1 && [...document.querySelectorAll('.fx,.fold')].every(e => getComputedStyle(e).visibility === 'hidden'));
+  const clean = id => ok(id + ' 後始末', [...document.querySelectorAll('#pages *')].filter(e => e.parentElement.id === 'pages' && getComputedStyle(e).visibility === 'visible').length === 1 && [...document.querySelectorAll('.fx,.fx > div')].every(e => getComputedStyle(e).visibility === 'hidden'));
   try {
     // 紙の動きの順番: 前半は中央が先・先端が遅れ、後半は先端が先。先端は紙面より下に潜らない
     for (let x = 0.02; x < 1; x += 0.02) {
