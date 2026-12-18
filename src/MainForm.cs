@@ -133,6 +133,8 @@ public sealed class MainForm : Form
             {
                 headers += "\nContent-Security-Policy: " + Csp;
                 res = await Task.Run(() => b.Get(path[(b.Token.Length + 7)..], uri.Query == "?wrap"));
+                // めくる動きでは同じページをいくつも表示する。画像などは読み込み直さずに使い回す(アドレスは本を開くたびに変わる)
+                if (res is { } x && !x.Type.Contains("html")) headers = headers.Replace("no-store", "max-age=3600");
             }
         }
         catch (Exception x) { store.Log($"{uri.AbsolutePath}: {x.Message}"); }

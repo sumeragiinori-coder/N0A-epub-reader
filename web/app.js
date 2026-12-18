@@ -110,7 +110,8 @@ class TextView {
     parent.append(this.el);
   }
 
-  async load() {
+  // light: めくる動きの予備。表示だけできればよいので、文字の位置は調べない
+  async load(light) {
     // 文字サイズは「小さめの画面に組んで拡大表示」で変える。px 指定の本でも確実に効く
     const w = Math.max(this.k, Math.round(W / settings.scale / this.k) * this.k);
     this.scale = W / w;
@@ -153,7 +154,7 @@ ${themeCss()}`);
     const spacer = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     spacer.style.cssText = `position:absolute!important;top:0!important;${this.rtl ? 'right' : 'left'}:0!important;width:${this.n * w}px!important;height:1px!important;visibility:hidden!important;margin:0!important;padding:0!important`;
     doc.documentElement.append(spacer);
-    this.index();
+    if (!light) this.index();
   }
 
   // 文字数 → 画面番号の対応を作る
@@ -470,7 +471,7 @@ const turn = (dir, held) => { const asked = performance.now(); return enqueue(as
   }
   const v = await ensure(target);
   if (settings.flip && zoom === 1 && flipping?.dir !== dir && busy < 2) {
-    if (!startFlip(dir)) { await Promise.race([prepareSpares(true), sleep(700)]); startFlip(dir); }
+    if (!startFlip(dir)?.enough) { await Promise.race([prepareSpares(true), sleep(280)]); startFlip(dir); }
   }
   await animate(dragF, dir);
   cur = { u: target, l: inside ? cur.l + dir : dir > 0 ? 0 : v.n - 1 };
@@ -482,7 +483,7 @@ async function animate(from, to) {
   dragF = 0;
   // めくる動きは自分でスイッチを入れて使うものなので、Windows の「アニメーション効果」がオフでも動かす
   if ((flipping || !matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden) {
-    const t0 = performance.now(), ms = (flipping ? 680 : 190) * Math.max(0.4, Math.abs(to - from));
+    const t0 = performance.now(), ms = (!flipping ? 190 : settings.flipStyle === 'thumb' ? 450 : 680) * Math.max(0.4, Math.abs(to - from));
     const ease = flipping && to ? flipEase(from) : t => 1 - (1 - t) ** 3;
     for (let t = 0; t < 1 && busy < 2;) {
       await Promise.race([new Promise(requestAnimationFrame), sleep(100)]);
@@ -988,7 +989,7 @@ $('settings').addEventListener('change', e => {
   relayout();
 });
 $('flip').addEventListener('change', () => { settings.flip = $('flip').checked; $('flip').blur(); saveSettings(); applySettings(); prepareSpares(); });
-$('flipStyle').addEventListener('change', e => { settings.flipStyle = e.target.value; e.target.blur(); saveSettings(); });
+$('flipStyle').addEventListener('change', e => { settings.flipStyle = e.target.value; e.target.blur(); saveSettings(); prepareSpares(); });
 $('scale').addEventListener('input', () => { $('scaleVal').textContent = Math.round($('scale').value * 100) + '%'; });
 $('settings').addEventListener('submit', e => e.preventDefault());
 function applySettings() {

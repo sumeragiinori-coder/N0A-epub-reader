@@ -4,27 +4,39 @@
 // つまむ: 紙の角が動いた先と元の角の垂直二等分線が「折れ線」になる。折れ線の手前は今のページ、
 // 向こう側は裏返った紙(次のページ)、めくれて空いた所には下のページが見える。
 //
-// 親指で送る: 反らせて押さえていた紙が、離すとひとりでにめくれる。紙を「綴じ目側」と「先の側」の2枚の板とみなし、
-// その境目(反りの山)を外の端から綴じ目へ走らせる。先の側が常に先に倒れるので、しなって見える。
+// 親指で送る: 本を反らせると、先端を親指で押さえられた紙は中央が弓なりに盛り上がる。離すとその力で中央から飛び出し、
+// 先端は引っぱられて遅れる。真ん中を少し過ぎると勢いが尽き、今度は先端側が勢いと重力で先に倒れる。
+// 曲がった紙は、細い帯(最大6本)に分けて少しずつ角度を変えて描く。
 //
-// 同じ画面を左右別々に動かすため、見開きでは1画面につき章の表示を2つ使う。
+// 同じ画面を部分ごとに動かすため、1画面につき章の表示をいくつも使う。
 // その予備(spares)は、ページが落ち着いている間に裏で用意しておく。
 
 const spares = new Map(); // unit番号 -> [{ view, ok, ready }]
 let spareRun = 0;
 let flipping = null;      // { dir, a: [view...], b: [view...] }  a=手前の画面、b=先の画面
 
-const fx = Object.fromEntries(['under', 'cast', 'tone', 'back', 'shade'].map(n => [n, el('div', { className: 'fx ' + n })]));
+const fx = Object.fromEntries(['under', 'cast', 'back', 'shade'].map(n => [n, el('div', { className: 'fx ' + n })]));
 fx.fold = el('div', { className: 'fold' });
 fx.shade.append(fx.fold);
-$('pages').append(fx.under, fx.cast, fx.tone, fx.back, fx.shade);
+const MAX_BANDS = 6;
+const tones = Array.from({ length: MAX_BANDS }, () => el('div', { className: 'fx tone' }));
+const blanks = Array.from({ length: MAX_BANDS }, () => el('div', { className: 'fx back' }));
+$('pages').append(fx.under, fx.cast, fx.back, fx.shade, ...tones, ...blanks);
+
+// 帯の数。とても長い章では減らして、準備が重くならないようにする
+function bandsFor(u) {
+  if (settings.flipStyle !== 'thumb') return 1;
+  const len = units[u].image ? 0 : book.sections[units[u].secs[0]].len;
+  return len < 50000 ? MAX_BANDS : len < 120000 ? 4 : len < 300000 ? 2 : 1;
+}
 
 function wantedSpares() {
   const want = new Map();
   if (!settings.flip || !book || !units[cur.u]) return want;
-  const half = spread ? 1 : 0;
-  want.set(cur.u, count(cur.u) > 1 ? 1 + 2 * half : half);
-  for (const u of [cur.u + 1, cur.u - 1]) if (units[u]) want.set(u, half);
+  // 見開き: 1画面につき「動かない面+帯の数」。片面: めくる側(手前の画面)だけ帯の数、下のページは1つ
+  const own = bandsFor(cur.u);
+  want.set(cur.u, spread ? (count(cur.u) > 1 ? 2 * own + 1 : own) : count(cur.u) > 1 ? own : own - 1);
+  for (const u of [cur.u + 1, cur.u - 1]) if (units[u]) want.set(u, spread ? bandsFor(u) : u < cur.u ? bandsFor(u) - 1 : 0);
   return want;
 }
 
@@ -40,10 +52,13 @@ async function prepareSpares(now) {
     if (!spares.has(u)) spares.set(u, []);
     const list = spares.get(u);
     while (list.length < n) {
-      const p = { view: makeView(units[u], $('pages')), ok: false };
-      list.push(p);
-      p.ready = p.view.load().then(() => { p.ok = true; }, () => { if (list.includes(p)) list.splice(list.indexOf(p), 1); p.view.destroy(); });
-      await p.ready;
+      const batch = Array.from({ length: Math.min(4, n - list.length) }, () => {
+        const p = { view: makeView(units[u], $('pages')), ok: false };
+        p.ready = p.view.load(true).then(() => { p.ok = true; }, () => { if (list.includes(p)) list.splice(list.indexOf(p), 1); p.view.destroy(); });
+        list.push(p);
+        return p.ready;
+      });
+      await Promise.all(batch);
       if (run !== spareRun) return;
     }
     made.push(...list.map(p => p.ready));
@@ -72,16 +87,17 @@ function startFlip(dir) {
   const [A, B] = dir > 0 ? [here, there] : [there, here];
   const need = spread ? 2 : 1;
   const ready = u => [pool.get(u), ...(spares.get(u) || [])].filter(p => p?.ok).map(p => p.view);
-  const a = ready(A.u), b = A.u === B.u ? a.splice(need) : ready(B.u);
+  const a = ready(A.u), b = A.u === B.u ? a.splice(Math.max(need, spread ? a.length >> 1 : a.length - 1)) : ready(B.u);
   if (a.length < need || b.length < need) return null;
   for (const v of a) v.scroll(A.l);
   for (const v of b) v.scroll(B.l);
-  return flipping = { dir, a, b };
+  const bands = spread ? Math.min(a.length, b.length) - 1 : a.length;
+  return flipping = { dir, a, b, enough: settings.flipStyle !== 'thumb' || bands >= Math.min(4, bandsFor(A.u), bandsFor(B.u)) };
 }
 
 const allViews = () => [...pool.values(), ...[...spares.values()].flat()].map(p => p.view.el);
 function hideFx() {
-  for (const e of Object.values(fx)) e.style.visibility = 'hidden';
+  for (const e of [...Object.values(fx), ...tones, ...blanks]) e.style.visibility = 'hidden';
 }
 function endFlip() {
   flipping = null;
@@ -114,44 +130,70 @@ function tools(flip) {
 }
 const box = (x1, x2) => [[x1, 0], [x2, 0], [x2, H], [x1, H]];
 
-/** f: -1〜1。見開きで戻るときは、左右と役割を入れ替えて「反対側の紙を送る」動きにする */
-function paintThumb({ a, b }, f) {
-  const swap = spread && f < 0, [from, to] = swap ? [b, a] : [a, b], flip = swap ? rtl : !rtl;
-  const g = Math.min(0.9995, Math.max(0.0005, swap ? -f : f > 0 ? f : 1 + f));
-  const P = spread ? W / 2 : W, D = 2.6 * W, off = spread ? P : 0, { show, strip } = tools(flip);
-  const bend = Math.min(1, g / 0.58), rest = Math.max(0, (g - 0.58) / 0.42);
-  const c = P * (1 - bend ** 1.25);                                             // 綴じ目から反りの山までの長さ
-  const t1 = Math.PI / 2 * bend ** 0.85;                                        // 綴じ目側の角度
-  const t2 = Math.PI * (0.52 + 0.17 * bend + 0.31 * (1 - (1 - rest) ** 1.6));   // 先の側の角度(いつも裏が見える)
-  const peak = [P - c * Math.cos(t1), c * Math.sin(t1)];
-  const tip = [peak[0] - (P - c) * Math.cos(t2), peak[1] + (P - c) * Math.sin(t2)];
-  // x' = a*x + tx, z' = k*x + tz の板を、画面の中央から見た遠近つきで置く
-  const plane = (p, k, tx, tz) => {
-    if (flip) { tx = W - p * W - tx; tz += k * W; k = -k; }
-    return `translate(${W / 2}px,${H / 2}px) perspective(${D}px) translate(${-W / 2}px,${-H / 2}px) matrix3d(${[p, 0, k, 0, 0, 1, 0, 0, 0, 0, 1, 0, tx, 0, tz, 1].map(v => +v.toFixed(5)).join()})`;
-  };
-  const seen = ([x, z]) => W / 2 + (x - W / 2) * D / (D - z);                   // 画面上の横位置
+const rad = Math.PI / 180;
+/** 進み具合 g での紙の形。[全体の傾き, 曲がり] (度)。曲がりが正なら先端が遅れ、負なら先端が先行する */
+function pose(g) {
+  if (g < 0.2) return [0, 50 * (g / 0.2) ** 0.6];                                          // 先端を押さえられて、中央が盛り上がる
+  const v = (g - 0.2) / 0.5, w = (g - 0.7) / 0.3;
+  if (v < 1) return [108 * v, 50 * Math.cos(Math.PI / 2 * v) + 20 * Math.sin(Math.PI * v)]; // 中央から飛び出し、先端が遅れる
+  return [108 + 72 * w, -44 * Math.sin(Math.PI * w ** 0.85)];                               // 勢いが尽き、先端から倒れる
+}
 
+/** f: -1〜1。戻るときは、反対側にある紙を送る動きにする */
+function paintThumb({ a, b }, f) {
+  const backward = f < 0, g = Math.min(0.9995, Math.max(0.0005, Math.abs(f)));
+  const P = spread ? W / 2 : W, S = spread || rtl ? P : 0, D = 2.6 * W;
+  const q = (rtl ? -1 : 1) * (backward ? -1 : 1);           // 紙がはじめにある側(綴じ目から見て -1=左, 1=右)
+  const side = x => x < 0 ? box(S - P, S) : box(S, S + P);
+  const { show, strip } = tools(false);
   for (const e of allViews()) e.style.visibility = 'hidden';
-  show(to[0].el, 1, spread ? box(0, P) : null);
-  if (spread) show(from[1].el, 1, box(P, W));
-  const front = plane(Math.cos(t1), -Math.sin(t1), P * (1 - Math.cos(t1)), P * Math.sin(t1));
-  if (c > 0.5) {
-    show(from[0].el, 3, box(P - c, P), front);
-    show(fx.tone, 3, box(P - c, P), front);
-    fx.tone.style.opacity = 0.34 * Math.sin(t1);
-  } else fx.tone.style.visibility = 'hidden';
-  const p = -Math.cos(t2), k = Math.sin(t2);
-  const back = plane(p, k, peak[0] - (c + off) * p, peak[1] - (c + off) * k), part = box(off + c, off + P);
-  if (spread) { show(to[1].el, 5, part, back); fx.back.style.visibility = 'hidden'; } else show(fx.back, 5, part, back);
-  show(fx.shade, 6, part, back);
-  const air = Math.sin(Math.PI * g);
-  strip(fx.fold, off + c, H / 2, 0, Math.max(24, P * 0.5), 0.35 + 0.65 * air);
-  // 持ち上がった紙が、左右のページに落とす影
-  fx.under.style.zIndex = 2;
-  strip(fx.under, Math.min(seen(peak), P), H / 2, Math.PI, P * 0.22 * air + 4, 0.8 * air);
-  fx.cast.style.zIndex = 4;
-  strip(fx.cast, Math.max(seen(tip), seen(peak)), H / 2, 0, P * 0.2 * air + 4, 0.7 * air);
+  hideFx();
+
+  // 紙の表と裏に何を描くか。片面表示では、綴じ目の外に出る面は白紙になる
+  let front, back;
+  if (spread) {
+    const [from, to] = backward ? [b, a] : [a, b];
+    show(to[0].el, 1, side(q));
+    show(from[0].el, 1, side(-q));
+    front = from.slice(1).map(v => v.el);
+    back = to.slice(1).map(v => v.el);
+  } else {
+    show(b[0].el, 1, null);
+    front = backward ? blanks : a.map(v => v.el);
+    back = backward ? a.map(v => v.el) : blanks;
+  }
+
+  const N = Math.min(front.length, back.length, MAX_BANDS), L = P / N, [lean, bow] = pose(g).map(x => x * rad);
+  const angle = s => lean + bow * (1 - 2 * s);              // 綴じ目(s=0)から先端(s=1)までの、紙の向き
+  const seen = (x, z) => W / 2 + (x - W / 2) * D / (D - z); // 画面上の横位置
+  const points = [[S, 0]], bands = [];
+  for (let j = 0; j < N; j++) {
+    const t = angle((j + 0.5) / N), dx = q * Math.cos(t), dz = Math.sin(t), [x, z] = points[j];
+    points.push([x + L * dx, z + L * dz]);
+    const facing = (seen(...points[j + 1]) - seen(x, z)) * q > 0; // 表が見えているか
+    bands.push({ j, x, z, dx, dz, facing, height: z + L * dz / 2 });
+  }
+  // X = x0 + e*r (r: 綴じ目からの長さ) で描かれた面を、帯 b の位置へ置く
+  const put = (b, x0, e) => {
+    const r0 = b.j * L, p = e * b.dx, k = e * b.dz;
+    return `translate(${W / 2}px,${H / 2}px) perspective(${D}px) translate(${-W / 2}px,${-H / 2}px) matrix3d(${[p, 0, k, 0, 0, 1, 0, 0, 0, 0, 1, 0, b.x - r0 * b.dx - x0 * p, 0, b.z - r0 * b.dz - x0 * k, 1].map(v => +v.toFixed(5)).join()})`;
+  };
+  // 立っているところほど暗くする。隣の帯と濃さをつなげて、なめらかな丸みに見せる
+  const dark = s => { const t = angle(s); return ((t < 0 ? 0.13 : 0.3) * Math.abs(Math.sin(t)) ** 1.5).toFixed(3); };
+  bands.sort((m, n) => m.height - n.height).forEach((b, i) => {
+    const blank = (b.facing ? front : back) === blanks, e = blank ? 1 : b.facing ? q : -q, x0 = blank ? 0 : S;
+    const r1 = Math.max(0, b.j * L - 0.6), r2 = Math.min(P, (b.j + 1) * L + 0.6);
+    show((b.facing ? front : back)[b.j], 4 + i * 2, box(...[x0 + e * r1, x0 + e * r2].sort((m, n) => m - n)), put(b, x0, e));
+    show(tones[b.j], 5 + i * 2, box(r1, r2), put(b, 0, 1));
+    tones[b.j].style.background = `linear-gradient(90deg, rgba(31,42,61,${dark(b.j / N)}) ${b.j * L}px, rgba(31,42,61,${dark((b.j + 1) / N)}) ${(b.j + 1) * L}px)`;
+  });
+
+  // 紙の影: 左右それぞれ、いちばん張り出した所から外へ落ちる
+  for (const [e, to] of [[fx.under, q], [fx.cast, -q]]) {
+    const far = points.reduce((m, n) => (seen(...n) - seen(...m)) * to > 0 ? n : m);
+    e.style.zIndex = 2;
+    strip(e, seen(...far), H / 2, to < 0 ? Math.PI : 0, 5 + far[1] * 0.45, Math.min(0.8, 0.25 + far[1] / P));
+  }
 }
 
 /** g: 手前の画面(0)から先の画面(1)までの進み具合。*/
@@ -198,13 +240,16 @@ function paint(f) {
   render(f);
 }
 
-/** 親指で押さえている間の反り具合。引いても少し反るだけで、離すまではめくれない */
-const holdBack = f => settings.flipStyle === 'thumb' && flipping ? Math.sign(f) * 0.24 * (1 - Math.exp(-5 * Math.abs(f))) : f;
+/** 親指で押さえている間の反り具合。どれだけ引いても、離すまではめくれない */
+const holdBack = f => settings.flipStyle === 'thumb' && flipping ? Math.sign(f) * 0.19 * (1 - Math.exp(-6 * Math.abs(f))) : f;
 
 /** 時間(0〜1)から進み具合(0〜1)を求める */
 function flipEase(from) {
   if (settings.flipStyle !== 'thumb') return from ? t => 1 - (1 - t) ** 3 : t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
-  const go = t => 1 - (1 - t) ** 2.4;
-  if (from) return go;
-  return t => t < 0.26 ? 0.13 * Math.sin(t / 0.26 * Math.PI / 2) : 0.13 + 0.87 * go((t - 0.26) / 0.74); // 反らせて、離す
+  from = Math.abs(from);
+  // 反らせる → 離した瞬間がいちばん速い → 真ん中でわずかに緩むだけで、勢いのまま倒れ込む
+  const HOLD = 0.35, fly = u => (0.8 * u + 0.8 * (1 - (1 - u) ** 3) / 3 + 0.1 * u ** 3) / (0.9 + 0.8 / 3);
+  const path = t => t < HOLD ? 0.2 * (1 - (1 - t / HOLD) ** 2) : 0.2 + 0.8 * fly((t - HOLD) / (1 - HOLD));
+  const t0 = HOLD * (1 - Math.sqrt(1 - Math.min(1, from / 0.2)));
+  return t => (path(t0 + (1 - t0) * t) - from) / (1 - from);
 }
