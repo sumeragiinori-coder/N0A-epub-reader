@@ -1,5 +1,5 @@
 ﻿# 使い方: run.ps1 -Exe <TestHook=1 でビルドした exe> -Script <js> -User <記録フォルダ> [-Book <epub>]
-param($Exe, $Script, $User, $Book, $Timeout = 120)
+param($Exe, $Script, $User, $Book, [int]$Timeout = 120)
 $env:EPUBREADER_DATA = Split-Path $PSScriptRoot
 $env:EPUBREADER_USER = $User
 $env:EPUBREADER_SCRIPT = $Script

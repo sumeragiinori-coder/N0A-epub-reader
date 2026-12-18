@@ -54,7 +54,14 @@ const measureCache = new Map();
 const pool = new Map();   // unit番号 -> { view, ready }
 
 // ---------- 章の表示 ----------
-const BOOK_FONT = { serif: '"Yu Mincho","YuMincho","MS Mincho",serif', sans: '"Yu Gothic","YuGothic","Meiryo",sans-serif' };
+const PRESET_FONT = { serif: '"Yu Mincho","YuMincho","MS Mincho",serif', sans: '"Yu Gothic","YuGothic","Meiryo",sans-serif' };
+
+const cssName = name => `"${name.replace(/["\\\n;{}]/g, '')}"`;
+// 名前だけの指定では太さ違いのフォントが認識されないことがあるので、固有名(local)で1つずつ特定する
+const faceCss = (id, faces) => (faces || []).map(f =>
+  `@font-face{font-family:${cssName(id)};src:${f.local.map(n => `local(${cssName(n)})`).join()};font-weight:${f.bold ? 700 : 400};font-style:${f.italic ? 'italic' : 'normal'}}`).join('');
+// ほかのPCへ記録を移すなどしてフォントが見つからないときは、明朝で表示する
+const bookFont = () => PRESET_FONT[settings.font] || `"reader-font",${cssName(settings.font)},${PRESET_FONT.serif}`;
 
 function makeFrame(parent, w, h) {
   // スクリプトは許可しない(allow-scripts を付けない)。本の中のプログラムは動かない
@@ -121,7 +128,7 @@ class TextView {
     const my = Math.round(clamp(h * 0.065, 16, 64) * m);
     if (!this.vertical) mx = Math.max(mx, Math.round((P - 860) / 2)); // 横書きは1行が長くなりすぎないようにする
     const cw = P - 2 * mx, ch = h - 2 * my;
-    addStyle(doc, `
+    addStyle(doc, `${settings.font ? faceCss('reader-font', settings.faces) : ''}
 html{margin:0!important;padding:0!important;border:0!important;width:auto!important;min-width:0!important;max-width:none!important;height:${h}px!important;min-height:0!important;max-height:none!important;overflow:hidden!important;position:static!important;columns:auto!important;font-size:100%;${this.vertical ? 'writing-mode:vertical-rl!important;' : ''}}
 body{display:block!important;position:static!important;float:none!important;box-sizing:border-box!important;margin:0!important;border:0!important;padding:${my}px ${mx}px!important;width:auto!important;min-width:0!important;max-width:none!important;height:${h}px!important;min-height:0!important;max-height:none!important;overflow:visible!important;transform:none!important;column-fill:auto!important;column-rule:0!important;column-width:auto!important;overflow-wrap:break-word;
 ${this.vertical
@@ -131,7 +138,7 @@ ${this.rtl && !this.vertical ? 'html{direction:rtl!important}body>*{direction:lt
 img,svg,video{max-width:${cw}px!important;max-height:${ch}px!important;object-fit:contain;break-inside:avoid}
 table{max-width:100%}pre{white-space:pre-wrap!important;overflow-wrap:anywhere}
 h1,h2,h3,h4,h5,h6{break-after:avoid}
-${BOOK_FONT[settings.font] ? `body,body *:not(pre):not(code){font-family:${BOOK_FONT[settings.font]}!important}` : ''}
+${settings.font ? `body,body *:not(pre):not(code){font-family:${bookFont()}!important}` : ''}
 ${themeCss()}`);
     void doc.body.offsetWidth; // ここで組版させると、必要なフォントの読み込みが始まる
     await Promise.race([doc.fonts.ready, sleep(4000)]);
@@ -835,8 +842,36 @@ const actions = {
   home: () => { if (book) goHome(); }, back: goBack, fold: toggleFold, mark: toggleMark, full: toggleFull,
   side: () => { settings.side = !settings.side; saveSettings(); showStatus(); },
   zoomIn: () => setZoom(zoom * 1.25), zoomOut: () => setZoom(zoom / 1.25), zoomReset: () => setZoom(1),
-  settings: () => $('settings').classList.toggle('open'),
+  settings: () => { if ($('settings').classList.toggle('open')) loadFonts(); },
 };
+// 書体の一覧。設定を開くたびに取り直すので、後から入れたフォントも出る
+let fontKey = '';
+async function loadFonts() {
+  const fonts = await rpc('fonts') || [];
+  const key = JSON.stringify(fonts);
+  if (key === fontKey) return;
+  fontKey = key;
+  const all = [{ name: '', label: '本の指定' }, { name: 'serif', label: '明朝(標準)' }, { name: 'sans', label: 'ゴシック(標準)' }, ...fonts];
+  $('fontFaces').textContent = fonts.map((f, i) => faceCss('list-' + i, f.faces)).join('\n');
+  $('fonts').replaceChildren(...all.map((f, i) => {
+    const b = el('button', { type: 'button', textContent: f.label, title: f.label });
+    b.setAttribute('role', 'option');
+    b.dataset.font = f.name;
+    // 見本を兼ねて、名前をそのフォントで表示する
+    b.style.fontFamily = f.name ? `${PRESET_FONT[f.name] || `"list-${i - 3}"`},var(--font)` : '';
+    b.onclick = () => { settings.font = f.name; settings.faces = f.faces; saveSettings(); applySettings(); relayout(); };
+    return b;
+  }));
+  filterFonts();
+  applySettings();
+  $('fonts').querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+}
+function filterFonts() {
+  const q = $('fontFind').value.normalize('NFKC').toLowerCase().trim();
+  for (const b of $('fonts').children) b.hidden = !`${b.textContent} ${b.dataset.font}`.normalize('NFKC').toLowerCase().includes(q);
+}
+$('fontFind').addEventListener('input', filterFonts);
+
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-tab]');
   if (!e.target.closest('#settings,#setBtn')) $('settings').classList.remove('open');
@@ -845,6 +880,7 @@ document.addEventListener('click', e => {
   if (e.detail) b.blur(); // クリック後のスペースキーがボタンに取られないようにする
 });
 $('settings').addEventListener('change', e => {
+  if (e.target.id === 'fontFind') return;
   if (e.target.id === 'scale') return setScale(+e.target.value);
   settings[e.target.name] = e.target.value;
   saveSettings();
@@ -857,10 +893,27 @@ function applySettings() {
   document.body.dataset.paper = settings.theme;
   $('scale').value = settings.scale;
   $('scaleVal').textContent = Math.round(settings.scale * 100) + '%';
+  let label = settings.font || '本の指定';
+  for (const b of $('fonts').children) {
+    const on = b.dataset.font === settings.font;
+    b.setAttribute('aria-selected', on);
+    if (on) label = b.textContent;
+  }
+  $('fontVal').textContent = label;
   for (const i of $('settings').querySelectorAll('[type=radio]')) i.checked = settings[i.name] === i.value;
 }
 
+// マウスの「戻る」「進む」ボタン: 戻る=前のページ、進む=次のページ(本の進む向きによらない)
+for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  e.preventDefault();
+  if (type === 'mousedown' && book && !press) turn(e.button === 4 ? 1 : -1);
+}, true);
+
 document.addEventListener('keydown', e => {
+  // マウスの設定ソフトによっては、戻る・進むボタンがキー入力として届く
+  const page = { BrowserBack: -1, BrowserForward: 1 }[e.key] || (e.altKey && { ArrowLeft: -1, ArrowRight: 1 }[e.key]);
+  if (page) { e.preventDefault(); if (book && !(e.repeat && busy > 1)) turn(page); return; }
   if (e.target.matches('input:not([type=radio],[type=range])')) { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
   if (e.ctrlKey) {
     const a = { o: 'open', '+': 'zoomIn', ';': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'zoomReset' }[e.key.toLowerCase()];

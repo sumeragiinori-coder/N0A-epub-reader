@@ -197,6 +197,7 @@ public sealed class MainForm : Form
                     var url = (string)m["url"]!;
                     if (MessageBox.Show(this, "外部のページをブラウザで開きますか?\n\n" + url, AppName, MessageBoxButtons.YesNo) == DialogResult.Yes) OpenExternal(url);
                     break;
+                case "fonts": result = await Task.Run(Fonts.List); break;
                 case "fullscreen": Fullscreen((bool)m["on"]!); break;
                 case "log": store.Log("UI: " + (string?)m["text"]); break;
 #if TESTHOOK

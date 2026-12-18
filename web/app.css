@@ -93,6 +93,10 @@ body:not(.home) #scroll { display: none; }
 .seg label:has(:checked) { background: var(--white); color: var(--ink); box-shadow: var(--sh-s); }
 .seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
+#fonts { height: 232px; overflow-y: auto; margin-top: 8px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
+#fonts button { display: block; width: 100%; padding: 6px 10px; border-radius: 8px; text-align: left; font-size: 15px; line-height: 1.5; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; content-visibility: auto; contain-intrinsic-height: 34px; }
+#fonts button:hover { background: var(--row-hover); }
+#fonts button[aria-selected=true] { background: var(--active); }
 .toast { bottom: 76px; max-width: 80%; white-space: pre-line; }
 #drop { position: fixed; inset: 12px; z-index: 30; display: grid; place-items: center; font-size: 18px; color: var(--ink2); background: var(--bg); border: 2px dashed var(--c1); border-radius: 20px; opacity: .95; pointer-events: none; }
 
