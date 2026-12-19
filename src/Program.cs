@@ -4,6 +4,23 @@ using System.Text;
 
 namespace EpubReader;
 
+/// <summary>Microsoft Store 版(MSIX)ではアプリのフォルダに書けないので、Windows がアプリごとに用意する場所へ保存する</summary>
+static class Packaged
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder? name);
+
+    public static string? DataFolder()
+    {
+        int n = 0;
+        const int NoPackage = 15700;
+        if (GetCurrentPackageFamilyName(ref n, null) == NoPackage || n == 0) return null;
+        var name = new StringBuilder(n);
+        return GetCurrentPackageFamilyName(ref n, name) != 0 ? null
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", name.ToString(), "LocalState");
+    }
+}
+
 static class Program
 {
     [STAThread]
@@ -13,7 +30,7 @@ static class Program
         AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(1));
         ApplicationConfiguration.Initialize();
         var data = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!, "data");
-        var user = Path.Combine(data, "user");
+        var user = Packaged.DataFolder() ?? Path.Combine(data, "user");
         string? script = null;
 #if TESTHOOK
         data = Environment.GetEnvironmentVariable("EPUBREADER_DATA")!;
@@ -22,8 +39,7 @@ static class Program
 #endif
         if (!File.Exists(Path.Combine(data, "web", "index.html")))
         {
-            MessageBox.Show("data フォルダが見つかりません。\n\nZIPファイルをすべて解凍(展開)してから、解凍先の EpubReader.exe を起動してください。",
-                "EPUBリーダー", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(Lang.T("eData"), Lang.T("app"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -45,6 +61,7 @@ static class Program
         }
 
         var store = new Store(user);
+        Lang.Set((string?)store.Load("settings.json")?["lang"]);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => store.Log(e.Exception.ToString());
         var form = new MainForm(data, store, file, script);

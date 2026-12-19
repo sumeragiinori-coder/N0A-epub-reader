@@ -61,7 +61,7 @@ public sealed partial class Epub : IDisposable
             Id = ComputeId(fs);
             fs.Position = 0;
             try { zip = new ZipArchive(fs, ZipArchiveMode.Read); }
-            catch (InvalidDataException) { throw new EpubException("EPUBファイルとして読み込めません。ファイルが壊れているか、別の形式です。"); }
+            catch (InvalidDataException) { throw new EpubException(Lang.T("eZip")); }
             foreach (var e in zip.Entries) entries.TryAdd(e.FullName.Replace('\\', '/').TrimStart('/'), e);
             ReadEncryption();
             ReadPackage(System.IO.Path.GetFileNameWithoutExtension(file));
@@ -165,7 +165,7 @@ public sealed partial class Epub : IDisposable
             var alg = Attr(Els(d, "EncryptionMethod").FirstOrDefault(), "Algorithm");
             var uri = Resolve("", Attr(Els(d, "CipherReference").FirstOrDefault(), "URI"));
             if (alg.Contains("idpf.org") || alg.Contains("ns.adobe.com/pdf/enc")) obfuscated[uri] = alg;
-            else throw new EpubException("この本はコピー保護(DRM)付きのため開けません。購入元の専用アプリでお読みください。");
+            else throw new EpubException(Lang.T("eDrm"));
         }
     }
 
@@ -174,8 +174,8 @@ public sealed partial class Epub : IDisposable
         var opf = Resolve("", Attr(Els(Xml("META-INF/container.xml"), "rootfile").FirstOrDefault(), "full-path"));
         if (!entries.ContainsKey(opf))
             opf = entries.Keys.FirstOrDefault(k => k.EndsWith(".opf", StringComparison.OrdinalIgnoreCase))
-                ?? throw new EpubException("本の構成情報(OPF)が見つかりません。EPUBファイルが壊れている可能性があります。");
-        var pkg = Xml(opf)?.Root ?? throw new EpubException("本の構成情報(OPF)を読み取れません。EPUBファイルが壊れている可能性があります。");
+                ?? throw new EpubException(Lang.T("eBroken"));
+        var pkg = Xml(opf)?.Root ?? throw new EpubException(Lang.T("eBroken"));
 
         Title = Clean(Els(pkg, "title").FirstOrDefault()?.Value ?? "");
         if (Title == "") Title = fallbackTitle;
@@ -216,7 +216,7 @@ public sealed partial class Epub : IDisposable
             Inspect(sec, it.Type);
             Sections.Add(sec);
         }
-        if (Sections.Count == 0) throw new EpubException("本文が見つかりません。EPUBファイルが壊れている可能性があります。");
+        if (Sections.Count == 0) throw new EpubException(Lang.T("eBroken"));
 
         // 固定レイアウトの宣言がなくても、ほぼ全ページが画像1枚なら漫画として扱う
         var images = Sections.Count(s => s.Image);
@@ -257,7 +257,7 @@ public sealed partial class Epub : IDisposable
 
     TocItem Item(string label, string basePath, string href, List<TocItem> children) => new()
     {
-        Label = label == "" ? "(無題)" : label,
+        Label = label,
         S = href == "" ? -1 : IndexOf(Resolve(basePath, href)),
         Frag = Frag(href),
         Children = children,

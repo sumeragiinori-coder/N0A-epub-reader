@@ -11,7 +11,7 @@ namespace EpubReader;
 
 public sealed class MainForm : Form
 {
-    const string AppName = "EPUBリーダー";
+    static string AppName => Lang.T("app");
     const string Origin = "https://reader.example"; // 実在しない内部用アドレス。通信はすべてアプリ内で処理する
     const string Csp = "default-src 'self' data: blob: 'unsafe-inline'; script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'";
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -68,7 +68,7 @@ public sealed class MainForm : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            if (MessageBox.Show("表示に必要な「WebView2 ランタイム」(Microsoft製・無料)がこのPCにありません。\n入手ページを開きますか?",
+            if (MessageBox.Show(Lang.T("webview"),
                 AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 OpenExternal("https://developer.microsoft.com/microsoft-edge/webview2/");
             Close();
@@ -77,7 +77,7 @@ public sealed class MainForm : Form
         catch (Exception e)
         {
             store.Log(e.ToString());
-            MessageBox.Show("起動できませんでした。書き込みできるフォルダに置いているか確認してください。\n\n" + e.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Lang.T("eStart") + "\n\n" + e.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
             return;
         }
@@ -178,17 +178,22 @@ public sealed class MainForm : Form
                     loaded = true;
                     // 本を開いたまま閉じていたら、その本の続きから始める
                     if (startPath == null && (string?)store.Load("session.json")?["path"] is { } last && File.Exists(last)) startPath = last;
-                    result = new { settings = store.Load("settings.json"), library = Library(), start = startPath };
+                    result = new { settings = store.Load("settings.json"), library = Library(), start = startPath, lang = Lang.Pack() };
                     startPath = null;
                     if (script != null) _ = web.CoreWebView2.ExecuteScriptAsync(File.ReadAllText(script));
                     break;
                 case "dialog":
-                    using (var d = new OpenFileDialog { Filter = "EPUB (*.epub)|*.epub|すべてのファイル|*.*", Title = "EPUBを開く" })
+                    using (var d = new OpenFileDialog { Filter = $"EPUB (*.epub)|*.epub|{Lang.T("allFiles")}|*.*", Title = Lang.T("open") })
                         result = d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
                     break;
                 case "drop": result = e.AdditionalObjects.OfType<CoreWebView2File>().FirstOrDefault()?.Path; break;
                 case "open": result = await OpenBook((string)m["path"]!); break;
                 case "close": CloseBook(); SaveSession(); result = Library(); break;
+                case "lang":
+                    Lang.Set((string?)m["value"]);
+                    Text = book == null ? AppName : $"{book.Title} - {AppName}";
+                    result = Lang.Pack();
+                    break;
                 case "library": result = Library(); break;
                 case "save": SaveBook(m["state"]!.DeepClone(), (string)m["id"]!); break;
                 case "settings": store.Save("settings.json", m["value"]!.DeepClone()); break;
@@ -200,7 +205,7 @@ public sealed class MainForm : Form
                     break;
                 case "external":
                     var url = (string)m["url"]!;
-                    if (MessageBox.Show(this, "外部のページをブラウザで開きますか?\n\n" + url, AppName, MessageBoxButtons.YesNo) == DialogResult.Yes) OpenExternal(url);
+                    if (MessageBox.Show(this, Lang.T("external") + "\n\n" + url, AppName, MessageBoxButtons.YesNo) == DialogResult.Yes) OpenExternal(url);
                     break;
                 case "fonts": result = await Task.Run(Fonts.List); break;
                 case "fullscreen": Fullscreen((bool)m["on"]!); break;
@@ -210,6 +215,7 @@ public sealed class MainForm : Form
                     using (var f = File.Create(Path.Combine(store.Dir, (string)m["name"]! + ".png")))
                         await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f);
                     break;
+                case "match": result = Lang.Match(m["tags"]!.AsArray().Select(x => (string)x!)).Code; break;
                 case "size": ClientSize = new Size((int)m["w"]!, (int)m["h"]!); break;
                 case "cdp": await web.CoreWebView2.CallDevToolsProtocolMethodAsync((string)m["method"]!, m["args"]!.ToJsonString()); break;
                 case "done":
@@ -220,8 +226,8 @@ public sealed class MainForm : Form
             }
         }
         catch (EpubException x) { error = x.Message; }
-        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { error = "ファイルが見つかりません。移動または削除された可能性があります。"; }
-        catch (Exception x) { store.Log(x.ToString()); error = "処理できませんでした。\n" + x.Message; }
+        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { error = Lang.T("eMissing"); }
+        catch (Exception x) { store.Log(x.ToString()); error = Lang.T("eFail") + "\n" + x.Message; }
         if (rpc != null && !IsDisposed) Post(new { rpc, result, error });
     }
 

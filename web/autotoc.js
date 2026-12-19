@@ -4,7 +4,7 @@
 // 3. どちらもなければ、ファイルの区切りごとの書き出し。画像だけの本は10ページごと
 
 const NUM = '[0-9０-９一二三四五六七八九十百千〇零壱弐参]';
-const CHAPTER = new RegExp(`^(第\\s*${NUM}+\\s*[章節話部編篇幕回巻夜場集]|その${NUM}+|[序終]章|[序終]幕|序文|序$|プロローグ|エピローグ|まえがき|はじめに|前書き|あとがき|後書き|おわりに|解説|間章|幕間|番外編|付録|奥付|(chapter|part|section|book)\\s*[\\divxlc]+\\b|(prologue|epilogue|preface|foreword|introduction|afterword|appendix|conclusion)\\b)`, 'i');
+const CHAPTER = new RegExp(`^(第\\s*${NUM}+\\s*[章節话話部編篇幕回巻卷节夜場集]|その${NUM}+|[序終]章|[序終]幕|序文|序$|プロローグ|エピローグ|まえがき|はじめに|前書き|あとがき|後書き|おわりに|解説|間章|幕間|番外編|付録|奥付|[楔引]子|尾声|后记|後記|제\\s*\\d+\\s*[장화부권]|프롤로그|에필로그|(cap[ií]tulo|chapitre|kapitel|capitolo|hoofdstuk|rozdzia[łl]|kapitola|fejezet|capitolul|bölüm|bab|chương|luku|глава|розділ|часть|частина|κεφάλαιο|الفصل|פרק|فصل|अध्याय|บทที่)\\s+[\\divxlc]+(?=$|[\\s.:：])|(chapter|part|section|book)\\s*[\\divxlc]+\\b|(prologue|epilogue|preface|foreword|introduction|afterword|appendix|conclusion)\\b)`, 'i');
 const ONLY_NUM = new RegExp(`^[（(〔\\[]?${NUM}{1,4}[）)〕\\].．、]?$`);
 const HEAD_CLASS = /midashi|heading|chapter|(^|[-_\s])(title|subtitle|head)([-_\s\d]|$)/i;
 const HEAD_MAX = 60;
@@ -56,7 +56,7 @@ function assembleToc(sections, measured, done) {
   const list = sections.flatMap((_, s) => (measured[s]?.heads || []).map(h => ({ ...h, s, frag: '' })));
   if (!done || list.length >= 2) return list;
   if (sections.every(s => s.image || s.fixed)) {
-    return sections.flatMap((_, s) => s === 0 || (s + 1) % 10 === 0 ? [{ label: s ? `${s + 1}ページ` : '最初のページ', depth: 0, s, o: 0, frag: '' }] : []);
+    return sections.flatMap((_, s) => s === 0 || (s + 1) % 10 === 0 ? [{ label: '', page: s + 1, depth: 0, s, o: 0, frag: '' }] : []);
   }
   return sections.flatMap((sec, s) => sec.len > 0 && measured[s]?.first ? [{ label: measured[s].first + '…', depth: 0, s, o: 0, frag: '' }] : []);
 }

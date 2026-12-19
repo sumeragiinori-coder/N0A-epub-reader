@@ -30,6 +30,25 @@ host.addEventListener('message', ({ data: m }) => {
 window.addEventListener('error', e => send('log', { text: `${e.message} ${e.filename}:${e.lineno}` }));
 window.addEventListener('unhandledrejection', e => send('log', { text: String(e.reason?.stack || e.reason) }));
 
+// ---------- 言語 ----------
+let lang = { code: 'en', text: {}, list: [] };
+const T = (key, value) => (lang.text[key] ?? key).replace('{0}', value ?? '');
+function applyLang(pack) {
+  lang = pack;
+  document.documentElement.lang = lang.code;
+  document.documentElement.dir = lang.rtl ? 'rtl' : 'ltr';
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-ph]')) e.placeholder = T(e.dataset.ph);
+  for (const e of document.querySelectorAll('[data-title]')) {
+    const [key, shortcut] = e.dataset.title.split('|');
+    e.title = T(key) + (shortcut ? ` (${shortcut})` : '');
+    e.setAttribute('aria-label', T(key));
+  }
+  $('lang').replaceChildren(el('option', { value: '', textContent: `${T('langAuto')} (${lang.auto})` }), ...lang.list.map(l => el('option', { value: l.code, textContent: l.name })));
+  $('lang').value = settings.lang || '';
+}
+const tocLabel = t => t.page ? (t.page === 1 ? T('firstPage') : T('page', t.page)) : t.label || T('untitled');
+
 let toastTimer;
 const hideToast = () => $('toast').classList.remove('show');
 function toast(text, ms = 2200) {
@@ -40,7 +59,7 @@ function toast(text, ms = 2200) {
 }
 
 // ---------- 状態 ----------
-let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, flipStyle: 'pinch', tint: false };
+let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, flipStyle: 'pinch', tint: false, lang: '' };
 let book = null;          // 開いている本
 let rtl = false;          // 右から左へ進む本か
 let units = [], unitOf = [];
@@ -54,7 +73,12 @@ const measureCache = new Map();
 const pool = new Map();   // unit番号 -> { view, ready }
 
 // ---------- 章の表示 ----------
-const PRESET_FONT = { serif: '"Yu Mincho","YuMincho","MS Mincho",serif', sans: '"Yu Gothic","YuGothic","Meiryo",sans-serif' };
+// 標準の書体は、表示言語に合った漢字の形のものを選ぶ
+const CJK_FONT = { ja: ['"Yu Mincho","YuMincho","MS Mincho"', '"Yu Gothic","YuGothic","Meiryo"'], 'zh-Hans': ['"SimSun"', '"Microsoft YaHei"'], 'zh-Hant': ['"PMingLiU"', '"Microsoft JhengHei"'], ko: ['"Batang"', '"Malgun Gothic"'] };
+const PRESET_FONT = {
+  get serif() { return (CJK_FONT[lang.code]?.[0] || 'Georgia,"Times New Roman","Yu Mincho"') + ',serif'; },
+  get sans() { return (CJK_FONT[lang.code]?.[1] || '"Segoe UI","Yu Gothic"') + ',sans-serif'; },
+};
 
 const cssName = name => `"${name.replace(/["\\\n;{}]/g, '')}"`;
 // 名前だけの指定では太さ違いのフォントが認識されないことがあるので、固有名(local)で1つずつ特定する
@@ -79,7 +103,7 @@ async function loadFrame(f, url) {
   f.src = url;
   await Promise.race([done, sleep(15000)]);
   const doc = f.contentDocument;
-  if (!doc?.body) throw new Error('章を表示できませんでした');
+  if (!doc?.body) throw new Error(T('eBroken'));
   return doc;
 }
 
@@ -222,9 +246,13 @@ ${themeCss()}`);
   }
 
   excerpt(o, max = 46) {
-    let text = '';
+    let text = '', block = null;
     for (let i = this.nodeAt(o), c = o - (this.nodes[i]?.at ?? 0); i < this.nodes.length && text.length < max; i++, c = 0)
-      if (this.nodes[i].n.nodeType === 3) text += this.nodes[i].n.data.slice(c).replace(/\s+/g, ' ');
+      if (this.nodes[i].n.nodeType === 3) {
+        const own = this.nodes[i].n.parentElement.closest('p,div,li,td,h1,h2,h3,h4,h5,h6');
+        text += (block && own !== block ? ' ' : '') + this.nodes[i].n.data.slice(c).replace(/\s+/g, ' '); // 見出しと本文がくっつかないようにする
+        block = own;
+      }
     return text.trim().slice(0, max);
   }
 
@@ -464,7 +492,7 @@ const turn = (dir, held) => { const asked = performance.now(); return enqueue(as
   const target = inside ? cur.u : cur.u + dir;
   if (!units[target]) {
     await animate(dragF, 0);
-    if (dir < 0) return toast('最初のページです', 1200);
+    if (dir < 0) return toast(T('firstPage'), 1200);
     if (wrapFrom && !held && asked > wrapFrom + 450 && asked < wrapFrom + 8000) {
       wrapFrom = 0;
       hideToast();
@@ -472,7 +500,7 @@ const turn = (dir, held) => { const asked = performance.now(); return enqueue(as
       return show(0, () => 0);
     }
     if (!wrapFrom || asked >= wrapFrom + 8000) wrapFrom = performance.now();
-    return toast('最後のページです。もう一度送ると、最初のページへ戻ります', 8000);
+    return toast(T('lastPage'), 8000);
   }
   const v = await ensure(target);
   if (settings.flip && zoom === 1 && flipping?.dir !== dir && busy < 2) {
@@ -557,7 +585,7 @@ new ResizeObserver(() => {
 const openBook = path => enqueue(async () => {
   if (!path) return;
   let b;
-  toast('開いています…', 20000);
+  toast(T('loading'), 20000);
   try { b = await rpc('open', { path }); } catch (e) { toast(e.message, 7000); return; }
   hideToast();
   closeViews();
@@ -609,7 +637,7 @@ const goHome = () => enqueue(async () => {
   closeViews();
   if (document.body.classList.contains('full')) toggleFull();
   document.body.classList.add('home');
-  $('title').textContent = '書架';
+  $('title').textContent = T('library');
   showStatus();
   buildShelf($('shelf'), await rpc('close'));
 });
@@ -634,10 +662,10 @@ function toggleFold() {
 const anchorHere = () => onScreen(anchor) ? anchor : locatorAt(cur.u, cur.l);
 function toggleMark() {
   const rest = marks.filter(m => !onScreen(m));
-  if (rest.length < marks.length) { marks = rest; toast('ブックマークを外しました', 1200); } else {
+  if (rest.length < marks.length) { marks = rest; toast(T('markRemoved'), 1200); } else {
     const loc = anchorHere(), t = book.flat[chapterAt(cur.u, cur.l)];
-    marks = sortLocs([...marks, { s: loc.s, o: loc.o, chapter: t?.label || book.title, text: pool.get(cur.u)?.view.excerpt(loc.o) || '', note: '', at: new Date().toISOString() }]);
-    toast('ブックマークを付けました', 1200);
+    marks = sortLocs([...marks, { s: loc.s, o: loc.o, chapter: t ? tocLabel(t) : book.title, text: pool.get(cur.u)?.view.excerpt(loc.o) || '', note: '', at: new Date().toISOString() }]);
+    toast(T('markAdded'), 1200);
   }
   updateUi();
   save();
@@ -652,14 +680,14 @@ function updateSeek() {
   const g = units[cur.u].g + cur.l, r = ratio(g);
   if (!seeking) $('thumb').style.left = posCss(r);
   Object.assign($('fill').style, { width: r * 100 + '%', left: rtl ? 'auto' : 0, right: rtl ? 0 : 'auto' });
-  $('count').textContent = `${pageText(cur.u, cur.l)} / ${book.exact ? '' : '約'}${book.pages}`;
+  $('count').textContent = `${pageText(cur.u, cur.l)} / ${book.exact ? '' : '≈ '}${book.pages}`;
   $('track').setAttribute('aria-valuemax', book.screens);
   $('track').setAttribute('aria-valuenow', g + 1);
   $('track').setAttribute('aria-valuetext', $('count').textContent);
   updateChapters(g);
   $('folds').replaceChildren(...folds.map(f => {
     const p = locate(f);
-    const b = el('button', { title: `折り目 ${pageText(p.u, p.l)}ページ(右クリックで外す)` });
+    const b = el('button', { title: `${T('fold')}: ${T('page', pageText(p.u, p.l))} — ${T('unfold')}` });
     b.style.left = posCss(ratio(units[p.u].g + p.l));
     b.onclick = () => goLoc(f);
     b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); folds = folds.filter(x => x !== f); updateUi(); save(); };
@@ -672,7 +700,7 @@ let chapterKey = '';
 function updateChapters(g) {
   const width = track.clientWidth, list = book.flat.filter(t => t.s >= 0).map(t => ({ t, g: globalOf(tocLoc(t)) }));
   const top = list.length ? Math.min(...list.map(x => x.t.depth)) : 0, tops = list.filter(x => x.t.depth === top);
-  const key = [width, rtl, book.screens, book.id, ...list.map(x => x.g + x.t.label)].join();
+  const key = [width, rtl, lang.code, book.screens, book.id, ...list.map(x => x.g + x.t.label)].join();
   if (key !== chapterKey) {
     chapterKey = key;
     $('ticks').replaceChildren(...list.filter(x => x.g > 0).map(x => {
@@ -683,7 +711,7 @@ function updateChapters(g) {
     $('chaps').replaceChildren(...tops.flatMap((x, i) => {
       const a = ratio(x.g), b = i + 1 < tops.length ? ratio(tops[i + 1].g) : 1, w = (b - a) * width;
       if (w < 36) return []; // 狭くて読めない区切りは、名前を出さない(マウスを乗せると案内に出る)
-      const e = el('button', { textContent: x.t.label, title: x.t.label });
+      const e = el('button', { textContent: tocLabel(x.t), title: tocLabel(x.t) });
       e.tabIndex = -1;
       e.dataset.from = x.g;
       e.dataset.to = i + 1 < tops.length ? tops[i + 1].g : Infinity;
@@ -697,9 +725,9 @@ function updateChapters(g) {
 
 function showStatus() {
   const ready = !book || book.exact;
-  $('status').replaceChildren(el('span', { className: 'dot' + (ready ? ' on' : '') }), ready ? '準備完了' : 'ページ数を計算中');
+  $('status').replaceChildren(el('span', { className: 'dot' + (ready ? ' on' : '') }), T(ready ? 'ready' : 'counting'));
   $('homeBtn').classList.toggle('active', !book);
-  $('homeBtn').textContent = book ? '本を閉じて書架へ' : '書架';
+  $('homeBtn').textContent = T(book ? 'closeBook' : 'library');
   $('side').classList.toggle('hidden', !settings.side);
 }
 
@@ -716,7 +744,7 @@ function updateUi() {
   $('sideShelf').hidden = settings.tab !== 'shelf';
   $('toc').hidden = settings.tab !== 'toc';
   $('tocNote').hidden = settings.tab !== 'toc' || !book.auto;
-  $('tocNote').textContent = book.tocDone ? '目次のない本なので、見出しなどから自動で作りました。' : '目次のない本なので、見出しを探しています…';
+  $('tocNote').textContent = T(book.tocDone ? 'tocAuto' : 'tocSearching');
   $('marks').hidden = settings.tab !== 'marks';
 
   const now = chapterAt(cur.u, cur.l);
@@ -742,8 +770,8 @@ function refreshToc(done) {
 
 function buildToc() {
   $('toc').replaceChildren(...book.flat.map(t => {
-    const b = el('button', { className: 'item toc', disabled: t.s < 0 }, el('span', { textContent: t.label }), el('em'));
-    b.style.paddingLeft = 10 + t.depth * 14 + 'px';
+    const b = el('button', { className: 'item toc', disabled: t.s < 0 }, el('span', { textContent: tocLabel(t) }), el('em'));
+    b.style.paddingInlineStart = 10 + t.depth * 14 + 'px';
     b.onclick = () => goToc(t);
     return b;
   }));
@@ -752,15 +780,15 @@ function buildToc() {
 const goToc = t => t.o == null ? goFrag(t.s, t.frag) : goLoc({ s: t.s, o: t.o });
 
 function buildMarks() {
-  if (!marks.length) return $('marks').replaceChildren(el('div', { className: 'none', textContent: 'ブックマークはまだありません。読んでいるページで B キーか上の「ブックマーク」を押すと、ここに並びます。' }));
+  if (!marks.length) return $('marks').replaceChildren(el('div', { className: 'none', textContent: T('noMarks') }));
   $('marks').replaceChildren(...marks.map(m => {
     const p = locate(m);
-    const go = el('button', {}, el('b', { textContent: m.chapter }), ' ', el('em', { textContent: `${pageText(p.u, p.l)}ページ` }), el('p', { textContent: m.text }));
+    const go = el('button', {}, el('b', { textContent: m.chapter }), ' ', el('em', { textContent: T('page', pageText(p.u, p.l)) }), el('p', { textContent: m.text }));
     go.onclick = () => goLoc(m);
-    const note = el('input', { value: m.note || '', placeholder: 'メモを書く' });
-    note.setAttribute('aria-label', 'メモ');
+    const note = el('input', { value: m.note || '', placeholder: T('note') });
+    note.setAttribute('aria-label', T('note'));
     note.oninput = () => { m.note = note.value; save(); };
-    const del = el('button', { textContent: '削除' });
+    const del = el('button', { textContent: T('delete') });
     del.onclick = () => { marks = marks.filter(x => x !== m); del.blur(); updateUi(); save(); };
     return el('div', { className: 'mark' }, go, el('div', { className: 'ops' }, note, del));
   }));
@@ -769,19 +797,19 @@ function buildMarks() {
 // 書架のリスト。左に表紙、右に本の情報
 function buildShelf(ul, list) {
   if (ul === $('shelf')) $('empty').hidden = list.length > 0;
-  const day = t => new Date(t).toLocaleDateString('ja-JP-u-ca-gregory', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const day = t => new Date(t).toLocaleDateString(lang.code + '-u-ca-gregory', { year: 'numeric', month: 'numeric', day: 'numeric' });
   const line = (...parts) => { const t = parts.filter(Boolean).join('・'); return t ? [el('small', { textContent: t, title: t })] : []; };
   ul.replaceChildren(...list.map(x => {
     const cover = el('span', { className: 'cover' }, x.cover ? el('img', { src: `/cover/${x.id}.jpg`, alt: '' }) : el('span', { textContent: x.title }));
     const done = el('i');
     done.style.width = (x.progress || 0) + '%';
     const info = el('span', { className: 'info' }, el('b', { textContent: x.title }), ...line(x.author), ...line(x.publisher),
-      ...line(x.pages && `${x.pages}ページ`, x.size && (x.size < 1e6 ? `${Math.ceil(x.size / 1e3)}KB` : `${(x.size / 1e6).toFixed(1)}MB`)),
-      el('span', { className: 'bar' }, done), ...line(x.progress ? `${x.progress}%` : '未読', x.last && `${day(x.last)} に読書`));
+      ...line(x.pages && T('pages', x.pages), x.size && (x.size < 1e6 ? `${Math.ceil(x.size / 1e3)}KB` : `${(x.size / 1e6).toFixed(1)}MB`)),
+      el('span', { className: 'bar' }, done), ...line(x.progress ? `${x.progress}%` : T('unread'), x.last && T('readOn', day(x.last))));
     const b = el('button', { className: 'book', title: x.path }, cover, info);
     b.onclick = () => { if (book?.id !== x.id) openBook(x.path); };
-    const del = el('button', { className: 'del iconbtn', title: '書架から外す(ファイルや読書記録は消えません)', innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' });
-    del.setAttribute('aria-label', '書架から外す');
+    const del = el('button', { className: 'del iconbtn', title: T('remove'), innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' });
+    del.setAttribute('aria-label', T('remove'));
     del.onclick = async () => buildShelf(ul, await rpc('forget', { id: x.id }));
     return el('li', { className: book?.id === x.id ? 'now' : '' }, b, del);
   }));
@@ -899,7 +927,7 @@ function seekAt(e) {
 }
 function showTip(e) {
   const g = seekAt(e), { u, l } = fromGlobal(g), t = book.flat[chapterAt(u, l)];
-  $('tip').textContent = `${pageText(u, l)}ページ${t ? ' ' + t.label : ''}`;
+  $('tip').textContent = `${T('page', pageText(u, l))}${t ? '  ' + tocLabel(t) : ''}`;
   $('tip').hidden = false;
   const r = $('seek').getBoundingClientRect(), half = $('tip').offsetWidth / 2 + 6;
   $('tip').style.left = clamp(e.clientX - r.left, half, r.width - half) + 'px';
@@ -929,7 +957,7 @@ track.addEventListener('contextmenu', e => {
   e.preventDefault();
   if (!book) return;
   const { u, l } = fromGlobal(seekAt(e));
-  if (!unitInfo(u)) return toast('ページ数を計算中です。少し待ってからもう一度お試しください');
+  if (!unitInfo(u)) return toast(T('wait'));
   const loc = locatorAt(u, l);
   if (!folds.some(f => { const p = locate(f); return p.u === u && p.l === l; })) folds = sortLocs([...folds, loc]);
   updateUi();
@@ -956,7 +984,7 @@ async function loadFonts() {
   const key = JSON.stringify(fonts);
   if (key === fontKey) return;
   fontKey = key;
-  const all = [{ name: '', label: '本の指定' }, { name: 'serif', label: '明朝(標準)' }, { name: 'sans', label: 'ゴシック(標準)' }, ...fonts];
+  const all = [{ name: '', label: T('fontBook') }, { name: 'serif', label: T('serif') }, { name: 'sans', label: T('sans') }, ...fonts];
   $('fontFaces').textContent = fonts.map((f, i) => faceCss('list-' + i, f.faces)).join('\n');
   $('fonts').replaceChildren(...all.map((f, i) => {
     const b = el('button', { type: 'button', textContent: f.label, title: f.label });
@@ -984,8 +1012,20 @@ document.addEventListener('click', e => {
   if (b.dataset.tab) { settings.tab = b.dataset.tab; saveSettings(); updateUi(); if (settings.tab === 'shelf') loadSideShelf(); } else actions[b.dataset.act]();
   if (e.detail) b.blur(); // クリック後のスペースキーがボタンに取られないようにする
 });
+async function changeLang() {
+  applyLang(await rpc('lang', { value: settings.lang }));
+  fontKey = '';
+  await loadFonts();
+  applySettings();
+  showStatus();
+  if (!book) { $('title').textContent = T('library'); return buildShelf($('shelf'), await rpc('library')); }
+  buildToc();
+  updateUi();
+  loadSideShelf();
+}
 $('settings').addEventListener('change', e => {
   if (e.target.id === 'fontFind') return;
+  if (e.target.id === 'lang') { settings.lang = e.target.value; saveSettings(); return changeLang(); }
   if (e.target.id === 'tint') { settings.tint = e.target.checked; saveSettings(); return applySettings(); }
   if (e.target.id === 'scale') return setScale(+e.target.value);
   settings[e.target.name] = e.target.value;
@@ -1006,7 +1046,7 @@ function applySettings() {
   $('tint').checked = settings.tint;
   $('scale').value = settings.scale;
   $('scaleVal').textContent = Math.round(settings.scale * 100) + '%';
-  let label = settings.font || '本の指定';
+  let label = { '': T('fontBook'), serif: T('serif'), sans: T('sans') }[settings.font] || settings.font;
   for (const b of $('fonts').children) {
     const on = b.dataset.font === settings.font;
     b.setAttribute('aria-selected', on);
@@ -1070,8 +1110,9 @@ addEventListener('drop', async e => {
 // ---------- 起動 ----------
 rpc('init').then(r => {
   Object.assign(settings, r.settings);
+  applyLang(r.lang);
   applySettings();
-  $('title').textContent = '書架';
+  $('title').textContent = T('library');
   showStatus();
   buildShelf($('shelf'), r.library);
   if (r.start) openBook(r.start);

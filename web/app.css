@@ -9,6 +9,7 @@
 html, body { overflow: hidden; user-select: none; }
 .home #stage, .home #seek, .home .tabs, .home .tools, .home .nav > * { display: none; }
 .home .nav { visibility: hidden; }
+.home #backBtn { display: none; }
 body:not(.home) #scroll { display: none; }
 
 /* 書架: 左に表紙、右に本の情報 */
@@ -16,16 +17,16 @@ body:not(.home) #scroll { display: none; }
 .shelf { list-style: none; margin: 0; padding: 0; }
 .shelf li { position: relative; background: var(--white); border: 1px solid var(--line); border-radius: 12px; margin: 0 4px 8px; overflow: hidden; }
 .shelf li.now { border-color: var(--c1); background: linear-gradient(135deg, #b0c4de1f, #beccff2a); }
-.shelf .book { display: flex; gap: 12px; width: 100%; padding: 10px; text-align: left; }
+.shelf .book { display: flex; gap: 12px; width: 100%; padding: 10px; text-align: start; }
 .shelf .book:hover { background: var(--hover2); }
 .shelf .cover { flex: none; width: 54px; height: 78px; display: flex; align-items: center; justify-content: center; }
 .shelf .cover img { max-width: 100%; max-height: 100%; border-radius: 4px; box-shadow: var(--sh-s); }
 .shelf .cover span { width: 100%; height: 100%; padding: 6px; border-radius: 4px; background: var(--active); color: var(--ink2); font-size: 9px; line-height: 1.4; overflow: hidden; }
 .shelf .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.shelf b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.45; padding-right: 20px; overflow-wrap: anywhere; }
+.shelf b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.45; padding-inline-end: 20px; overflow-wrap: anywhere; }
 .shelf small { color: var(--ink2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf .bar { display: block; height: 5px; margin: auto 0 2px; }
-.shelf .del { position: absolute; right: 5px; top: 5px; width: 26px; height: 26px; opacity: 0; }
+.shelf .del { position: absolute; inset-inline-end: 5px; top: 5px; width: 26px; height: 26px; opacity: 0; }
 .shelf li:hover .del, .shelf .del:focus-visible { opacity: 1; }
 #shelf { margin-top: 12px; }
 #shelf li { margin: 0 0 10px; }
@@ -39,7 +40,7 @@ body:not(.home) #scroll { display: none; }
 /* サイドバー */
 .shelfnav { padding: 0 8px 8px; }
 .tabs { display: flex; gap: 2px; margin: 2px 12px 8px; padding: 3px; border-radius: 10px; background: var(--hover); }
-.tabs button { flex: 1 auto; padding: 5px 4px; border-radius: 8px; font-size: 13px; white-space: nowrap; color: var(--ink2); }
+.tabs button { flex: 1 1 auto; min-width: 0; padding: 5px 4px; border-radius: 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); }
 .tabs button[aria-selected=true] { background: var(--white); color: var(--ink); box-shadow: var(--sh-s); }
 .nav { padding-bottom: 16px; }
 .toc { gap: 10px; align-items: baseline; font-size: 13.5px; }
@@ -47,7 +48,7 @@ body:not(.home) #scroll { display: none; }
 .toc em, .mark em { font-style: normal; font-weight: 400; color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .toc:disabled { cursor: default; }
 .mark { background: var(--white); border: 1px solid var(--line); border-radius: 12px; margin: 0 4px 8px; overflow: hidden; }
-.mark > button { display: block; width: 100%; text-align: left; padding: 9px 12px 5px; font-size: 13px; }
+.mark > button { display: block; width: 100%; text-align: start; padding: 9px 12px 5px; font-size: 13px; }
 .mark > button:hover { background: var(--hover2); }
 .mark b { font-weight: 600; }
 .mark p { margin: 3px 0 0; color: var(--ink2); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -141,7 +142,7 @@ body:not(.home) #scroll { display: none; }
 .seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 #fonts { height: 232px; overflow-y: auto; margin-top: 8px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
-#fonts button { display: block; width: 100%; padding: 6px 10px; border-radius: 8px; text-align: left; font-size: 15px; line-height: 1.5; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; content-visibility: auto; contain-intrinsic-height: 34px; }
+#fonts button { display: block; width: 100%; padding: 6px 10px; border-radius: 8px; text-align: start; font-size: 15px; line-height: 1.5; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; content-visibility: auto; contain-intrinsic-height: 34px; }
 #fonts button:hover { background: var(--row-hover); }
 #fonts button[aria-selected=true] { background: var(--active); }
 .toast { bottom: 90px; max-width: 80%; white-space: pre-line; }
@@ -156,3 +157,22 @@ body:not(.home) #scroll { display: none; }
 .full.peekTop #top, .full.peekBottom #seek, .full #top:has(:focus-visible), .full #seek:has(:focus-visible) { transform: none; }
 
 @media (max-width: 980px) { .tool { font-size: 0; gap: 0; padding: 0 8px; } }
+
+/* 言語ごとの調整。漢字の形が言語に合う書体にする */
+:root:lang(zh-Hans) { --font: "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+:root:lang(zh-Hant) { --font: "Segoe UI", "Microsoft JhengHei UI", sans-serif; }
+:root:lang(ko) { --font: "Segoe UI", "Malgun Gothic", sans-serif; }
+:root:lang(hi), :root:lang(th) { --font: "Segoe UI", "Nirmala UI", "Leelawadee UI", sans-serif; }
+#lang { cursor: pointer; }
+.seg label { text-align: center; min-width: 0; }
+.seg span { overflow-wrap: anywhere; }
+.item { text-align: start; }
+/* 右から左に書く言語では、サイドバーと設定の位置を左右入れ替える。本のページとシークバーの向きは本に従う */
+#stage, #track { direction: ltr; }
+[dir=rtl] #side { border-right: 0; border-left: 1px solid var(--line); }
+[dir=rtl] #side.hidden { margin-left: 0; margin-right: -268px; }
+[dir=rtl] .dot { margin: 0 0 0 6px; }
+[dir=rtl] #settings { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--line); box-shadow: 8px 0 30px #9fb3d633; transform: translateX(-100%); }
+[dir=rtl] #settings.open { transform: none; }
+[dir=rtl] .switch input:checked + i::before { transform: translateX(-16px); }
+@media (max-width: 720px) { [dir=rtl] #side { inset: 0 0 0 auto; } }
