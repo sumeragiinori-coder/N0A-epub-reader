@@ -58,6 +58,8 @@
   "noMarks": "Aucun signet. Appuyez sur B ou sur « Signet » en haut pendant la lecture : ils s'afficheront ici.",
   "page": "Page {0}",
   "pages": "Pages : {0}",
+  "books": "Livres : {0}",
+  "groupBooks": "Regrouper les livres de même nom",
   "note": "Écrire une note",
   "delete": "Supprimer",
   "unread": "Non lu",

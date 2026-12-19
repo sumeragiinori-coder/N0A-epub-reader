@@ -58,6 +58,8 @@
   "noMarks": "No bookmarks yet. Press B or “Bookmark” above while reading, and they will appear here.",
   "page": "Page {0}",
   "pages": "Pages: {0}",
+  "books": "Books: {0}",
+  "groupBooks": "Group books with the same name",
   "note": "Add a note",
   "delete": "Delete",
   "unread": "Unread",

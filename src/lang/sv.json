@@ -58,6 +58,8 @@
   "noMarks": "Inga bokmärken än. Tryck på B eller ”Bokmärke” ovan medan du läser så visas de här.",
   "page": "Sida {0}",
   "pages": "Sidor: {0}",
+  "books": "Böcker: {0}",
+  "groupBooks": "Gruppera böcker med samma namn",
   "note": "Skriv en anteckning",
   "delete": "Ta bort",
   "unread": "Oläst",

@@ -58,6 +58,8 @@
   "noMarks": "Belum ada markah. Saat membaca, tekan B atau “Markah” di atas, lalu akan muncul di sini.",
   "page": "Halaman {0}",
   "pages": "Jumlah halaman: {0}",
+  "books": "Jumlah buku: {0}",
+  "groupBooks": "Kelompokkan buku dengan nama sama",
   "note": "Tulis catatan",
   "delete": "Hapus",
   "unread": "Belum dibaca",

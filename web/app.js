@@ -59,7 +59,7 @@ function toast(text, ms = 2200) {
 }
 
 // ---------- 状態 ----------
-let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, flipStyle: 'pinch', tint: false, lang: '' };
+let settings = { theme: 'light', spread: 'auto', font: '', margin: '1', scale: 1, side: true, tab: 'toc', flip: false, flipStyle: 'pinch', tint: false, group: true, lang: '' };
 let book = null;          // 開いている本
 let rtl = false;          // 右から左へ進む本か
 let units = [], unitOf = [];
@@ -809,27 +809,40 @@ function buildMarks() {
   }));
 }
 
-// 書架のリスト。左に表紙、右に本の情報
+// 書架のリスト。左に表紙、右に本の情報。同じ名前の本は1件にまとめ、押すと下に開く
+const groupOpen = new Map(); // 手で開閉したグループ。触っていなければ、読んでいる本のグループだけ開く
 function buildShelf(ul, list) {
   if (ul === $('shelf')) $('empty').hidden = list.length > 0;
   const day = t => new Date(t).toLocaleDateString(lang.code + '-u-ca-gregory', { year: 'numeric', month: 'numeric', day: 'numeric' });
   const line = (...parts) => { const t = parts.filter(Boolean).join('・'); return t ? [el('small', { textContent: t, title: t })] : []; };
-  ul.replaceChildren(...list.map(x => {
-    const cover = el('span', { className: 'cover' }, x.cover ? el('img', { src: `/cover/${x.id}.jpg`, alt: '' }) : el('span', { textContent: x.title }));
+  const coverOf = x => el('span', { className: 'cover' }, x.cover ? el('img', { src: `/cover/${x.id}.jpg`, alt: '' }) : el('span', { textContent: x.title }));
+  const item = x => {
     const done = el('i');
     done.style.width = (x.progress || 0) + '%';
     const info = el('span', { className: 'info' }, el('b', { textContent: x.title }), ...line(x.author), ...line(x.publisher),
       ...line(x.pages && T('pages', x.pages), x.size && (x.size < 1e6 ? `${Math.ceil(x.size / 1e3)}KB` : `${(x.size / 1e6).toFixed(1)}MB`)),
       el('span', { className: 'bar' }, done), ...line(x.progress ? `${x.progress}%` : T('unread'), x.last && T('readOn', day(x.last))));
-    const b = el('button', { className: 'book', title: x.path }, cover, info);
+    const b = el('button', { className: 'book', title: x.path }, coverOf(x), info);
     b.onclick = () => { if (book?.id !== x.id) openBook(x.path); };
     const del = el('button', { className: 'del iconbtn', title: T('remove'), innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' });
     del.setAttribute('aria-label', T('remove'));
     del.onclick = async () => buildShelf(ul, await rpc('forget', { id: x.id }));
     return el('li', { className: book?.id === x.id ? 'now' : '' }, b, del);
-  }));
+  };
+  const group = ({ key, name, recent, books }) => {
+    const items = books.map(item), authors = new Set(books.map(x => x.author));
+    items.forEach(li => li.classList.add('vol'));
+    const b = el('button', { className: 'book' }, coverOf(books[0]), el('span', { className: 'info' }, el('b', { textContent: name }), ...line(authors.size === 1 && books[0].author),
+      ...line(T('books', books.length)), ...line(recent.last && T('readOn', day(recent.last)))), el('span', { className: 'chev', innerHTML: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' }));
+    const show = on => { b.setAttribute('aria-expanded', on); items.forEach(li => { li.hidden = !on; }); };
+    b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true'; groupOpen.set(key, on); show(on); };
+    show(groupOpen.get(key) ?? books.some(x => x.id === book?.id));
+    return [el('li', { className: 'group' + (books.some(x => x.id === book?.id) ? ' now' : '') }, b), ...items];
+  };
+  ul.replaceChildren(...settings.group ? groupBooks(list).flatMap(x => x.book ? [item(x.book)] : group(x)) : list.map(item));
 }
 const loadSideShelf = async () => buildShelf($('sideShelf'), await rpc('library'));
+const refreshShelf = async () => book ? loadSideShelf() : buildShelf($('shelf'), await rpc('library'));
 
 // ---------- 拡大 ----------
 let zoom = 1, panX = 0, panY = 0;
@@ -1033,15 +1046,16 @@ async function changeLang() {
   await loadFonts();
   applySettings();
   showStatus();
-  if (!book) { $('title').textContent = T('library'); return buildShelf($('shelf'), await rpc('library')); }
+  if (!book) { $('title').textContent = T('library'); return refreshShelf(); }
   buildToc();
   updateUi();
-  loadSideShelf();
+  refreshShelf();
 }
 $('settings').addEventListener('change', e => {
   if (e.target.id === 'fontFind') return;
   if (e.target.id === 'lang') { settings.lang = e.target.value; saveSettings(); return changeLang(); }
   if (e.target.id === 'tint') { settings.tint = e.target.checked; saveSettings(); return applySettings(); }
+  if (e.target.id === 'group') { settings.group = e.target.checked; saveSettings(); return refreshShelf(); }
   if (e.target.name === 'dir') return setDirection(e.target.value);
   if (e.target.id === 'scale') return setScale(+e.target.value);
   settings[e.target.name] = e.target.value;
@@ -1060,6 +1074,7 @@ function applySettings() {
   $('flip').checked = settings.flip;
   $('flipStyle').hidden = !settings.flip;
   $('tint').checked = settings.tint;
+  $('group').checked = settings.group;
   $('scale').value = settings.scale;
   $('scaleVal').textContent = Math.round(settings.scale * 100) + '%';
   let label = { '': T('fontBook'), serif: T('serif'), sans: T('sans') }[settings.font] || settings.font;

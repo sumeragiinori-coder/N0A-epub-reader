@@ -19,7 +19,7 @@
       for (const tab of ['shelf', 'toc', 'marks']) {
         settings.tab = tab; updateUi(); await sleep(60);
         if (code !== 'ja' && !code.startsWith('zh')) {
-          const c = document.body.cloneNode(true); for (const x of c.querySelectorAll('#toast,.cover,#fonts,#lang,#pages,#probe,#toc span,#title,.shelf b,.shelf small:not(:last-child),.mark b,.mark p,#chaps,script,#fontVal')) x.remove();
+          const c = document.body.cloneNode(true); for (const x of c.querySelectorAll('#toast,#tip,.cover,#fonts,#lang,#pages,#probe,#toc span,#title,.shelf b,.shelf small:not(:last-child),.mark b,.mark p,#chaps,script,#fontVal')) x.remove();
           const left = c.textContent.match(/[ぁ-んァ-ヶ一-龥]{2,}/g); ok(`${code} ${tab} 日本語の残り`, !left, left);
         }
         // はみ出し: 省略記号で切れている所と、枠からあふれている所

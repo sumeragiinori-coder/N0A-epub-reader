@@ -58,6 +58,8 @@
   "noMarks": "Nog geen bladwijzers. Druk tijdens het lezen op B of bovenaan op ‘Bladwijzer’; ze verschijnen hier.",
   "page": "Pagina {0}",
   "pages": "Pagina's: {0}",
+  "books": "Boeken: {0}",
+  "groupBooks": "Boeken met dezelfde naam groeperen",
   "note": "Notitie schrijven",
   "delete": "Verwijderen",
   "unread": "Ongelezen",

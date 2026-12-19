@@ -58,6 +58,8 @@
   "noMarks": "Nie ma jeszcze zakładek. Podczas czytania naciśnij B lub „Zakładka” u góry, a pojawią się tutaj.",
   "page": "Strona {0}",
   "pages": "Strony: {0}",
+  "books": "Książki: {0}",
+  "groupBooks": "Grupuj książki o tej samej nazwie",
   "note": "Dodaj notatkę",
   "delete": "Usuń",
   "unread": "Nieprzeczytana",

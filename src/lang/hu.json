@@ -58,6 +58,8 @@
   "noMarks": "Még nincs könyvjelző. Olvasás közben nyomja meg a B billentyűt vagy fent a „Könyvjelző” gombot, és itt jelenik meg.",
   "page": "{0}. oldal",
   "pages": "Oldalak: {0}",
+  "books": "Könyvek: {0}",
+  "groupBooks": "Azonos nevű könyvek csoportosítása",
   "note": "Jegyzet írása",
   "delete": "Törlés",
   "unread": "Olvasatlan",

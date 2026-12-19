@@ -58,6 +58,8 @@
   "noMarks": "Henüz yer imi yok. Okurken B tuşuna veya yukarıdaki “Yer imi” düğmesine basın; burada görünür.",
   "page": "Sayfa {0}",
   "pages": "Sayfa sayısı: {0}",
+  "books": "Kitap sayısı: {0}",
+  "groupBooks": "Aynı adlı kitapları grupla",
   "note": "Not yaz",
   "delete": "Sil",
   "unread": "Okunmadı",

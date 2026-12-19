@@ -58,6 +58,8 @@
   "noMarks": "Ingen bogmærker endnu. Tryk på B eller »Bogmærke« øverst, mens du læser, så vises de her.",
   "page": "Side {0}",
   "pages": "Sider: {0}",
+  "books": "Bøger: {0}",
+  "groupBooks": "Saml bøger med samme navn",
   "note": "Skriv en note",
   "delete": "Slet",
   "unread": "Ulæst",

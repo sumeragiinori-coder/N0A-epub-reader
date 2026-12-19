@@ -58,6 +58,8 @@
   "noMarks": "Chưa có dấu trang. Khi đọc, nhấn B hoặc “Dấu trang” ở trên, chúng sẽ hiện ở đây.",
   "page": "Trang {0}",
   "pages": "Số trang: {0}",
+  "books": "Số sách: {0}",
+  "groupBooks": "Nhóm các sách cùng tên",
   "note": "Viết ghi chú",
   "delete": "Xóa",
   "unread": "Chưa đọc",

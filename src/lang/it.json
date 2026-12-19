@@ -58,6 +58,8 @@
   "noMarks": "Nessun segnalibro. Durante la lettura premi B o «Segnalibro» in alto: appariranno qui.",
   "page": "Pagina {0}",
   "pages": "Pagine: {0}",
+  "books": "Libri: {0}",
+  "groupBooks": "Raggruppa i libri con lo stesso nome",
   "note": "Scrivi una nota",
   "delete": "Elimina",
   "unread": "Da leggere",

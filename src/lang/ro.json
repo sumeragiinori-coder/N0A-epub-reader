@@ -58,6 +58,8 @@
   "noMarks": "Încă nu există semne de carte. Apasă B sau „Semn de carte” de sus în timpul lecturii și vor apărea aici.",
   "page": "Pagina {0}",
   "pages": "Pagini: {0}",
+  "books": "Cărți: {0}",
+  "groupBooks": "Grupează cărțile cu același nume",
   "note": "Scrie o notă",
   "delete": "Șterge",
   "unread": "Necitită",

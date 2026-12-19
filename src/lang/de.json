@@ -58,6 +58,8 @@
   "noMarks": "Noch keine Lesezeichen. Drücken Sie beim Lesen B oder oben „Lesezeichen“, dann erscheinen sie hier.",
   "page": "Seite {0}",
   "pages": "Seiten: {0}",
+  "books": "Bücher: {0}",
+  "groupBooks": "Bücher mit gleichem Namen gruppieren",
   "note": "Notiz schreiben",
   "delete": "Löschen",
   "unread": "Ungelesen",

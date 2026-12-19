@@ -58,6 +58,8 @@
   "noMarks": "Aún no hay marcadores. Pulsa B o «Marcador» arriba mientras lees y aparecerán aquí.",
   "page": "Página {0}",
   "pages": "Páginas: {0}",
+  "books": "Libros: {0}",
+  "groupBooks": "Agrupar libros con el mismo nombre",
   "note": "Añadir nota",
   "delete": "Eliminar",
   "unread": "Sin leer",

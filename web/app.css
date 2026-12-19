@@ -28,8 +28,16 @@ body:not(.home) #scroll { display: none; }
 .shelf .bar { display: block; height: 5px; margin: auto 0 2px; }
 .shelf .del { position: absolute; inset-inline-end: 5px; top: 5px; width: 26px; height: 26px; opacity: 0; }
 .shelf li:hover .del, .shelf .del:focus-visible { opacity: 1; }
+/* 同じ名前の本のまとまり: 表紙を重ねて見せ、開くと中の本を字下げして並べる */
+.shelf .group .cover img, .shelf .group .cover > span { box-shadow: 3px -3px 0 -1px var(--white), 3px -3px 0 0 var(--c1), 6px -6px 0 -1px var(--white), 6px -6px 0 0 var(--line); }
+.shelf .group .cover { padding: 6px 6px 0 0; }
+.shelf .group b { padding-inline-end: 0; }
+.shelf .chev { flex: none; align-self: center; color: var(--ink2); display: flex; transition: transform .15s; }
+.shelf [aria-expanded=true] .chev { transform: rotate(180deg); }
+.shelf li.vol { margin-inline-start: 16px; }
 #shelf { margin-top: 12px; }
 #shelf li { margin: 0 0 10px; }
+#shelf li.vol { margin-inline-start: 36px; }
 #shelf .book { gap: 20px; padding: 14px 16px; }
 #shelf .cover { width: 92px; height: 132px; }
 #shelf .cover span { font-size: 12px; padding: 10px; }

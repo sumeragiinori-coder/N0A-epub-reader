@@ -128,6 +128,11 @@ notoc("notoc_p.epub", "章の行だけの本", [
     f"<p>第三章</p>{text}<p>あとがき</p>{text}"])
 notoc("notoc_none.epub", "手がかりのない本", [f"<p>{i}番目の書き出しの文です。</p>{text}" for i in range(1, 4)])
 
+# --- 同じ名前の本(巻数違いと、題名が完全に同じもの) ---
+for name, title in (("s1", "猫の旅 1"), ("s2", "猫の旅 第2巻 出会いの町"), ("s10", "猫の旅 10"), ("same_a", "同じ題名の本"), ("same_b", "同じ題名の本")):
+    write(f"{name}.epub", {"cover.jpg": img(name, color="#b7cdd6"), "t.xhtml": page(f"<h1>{name}</h1>{text}"),
+                           "content.opf": opf(title, item("ci", "cover.jpg", "image/jpeg", "cover-image") + item("t", "t.xhtml"), ref("t"))})
+
 # --- 解析を長引かせる細工をした本 ---
 evil = {"content.opf": opf("細工", "".join(item(f"e{i}", f"e{i}.xhtml") for i in range(5)), "".join(ref(f"e{i}") for i in range(5)))}
 for i, junk in enumerate(("<!--", "<title>", "<meta ", "<a '", "<img src='")):

@@ -58,6 +58,8 @@
   "noMarks": "Ei vielä kirjanmerkkejä. Paina lukiessasi B tai yllä olevaa ”Kirjanmerkki”-painiketta, niin ne näkyvät tässä.",
   "page": "Sivu {0}",
   "pages": "Sivuja: {0}",
+  "books": "Kirjoja: {0}",
+  "groupBooks": "Ryhmittele samannimiset kirjat",
   "note": "Kirjoita muistiinpano",
   "delete": "Poista",
   "unread": "Lukematta",

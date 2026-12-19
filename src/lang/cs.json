@@ -58,6 +58,8 @@
   "noMarks": "Zatím žádné záložky. Při čtení stiskněte B nebo nahoře „Záložka“ a objeví se zde.",
   "page": "Stránka {0}",
   "pages": "Stránky: {0}",
+  "books": "Knihy: {0}",
+  "groupBooks": "Seskupit knihy se stejným názvem",
   "note": "Napsat poznámku",
   "delete": "Smazat",
   "unread": "Nepřečteno",
