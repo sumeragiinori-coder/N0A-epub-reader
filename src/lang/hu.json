@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "Egy oldal",
   "double": "Két oldal",
+  "direction": "Olvasási irány (ez a könyv)",
   "typeface": "Betűtípus",
   "filter": "Szűrés név szerint",
   "margins": "Margók",

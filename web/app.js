@@ -267,7 +267,7 @@ ${themeCss()}`);
   scroll(local) { this.frame.contentWindow.scrollTo((this.rtl ? -1 : 1) * local * this.w, 0); }
   render(local) {
     const c = clamp(local, 0, this.n - 1);
-    this.scroll(c);
+    this.scroll(this.rtl === rtl ? c : Math.round(c)); // 文字の流れと逆向きに送る設定のときは、途中の動きを省く
     place(this.el, local - c);
   }
   destroy() { this.el.remove(); }
@@ -604,12 +604,27 @@ const openBook = path => enqueue(async () => {
   $('title').textContent = b.author ? `${b.title} — ${b.author}` : b.title;
   W = $('stage').clientWidth;
   H = $('stage').clientHeight;
-  rtl = b.dir === 'rtl' || await looksVertical();
-  document.body.classList.toggle('rtl', rtl);
+  book.autoRtl = b.dir === 'rtl' || await looksVertical();
+  book.dirPref = st.dir || '';
+  applyDirection();
   buildToc();
   loadSideShelf();
   relayout();
 });
+
+// 進む向き。手動で選んだ向き(本ごとに記憶)があれば、それを優先する
+function applyDirection() {
+  rtl = book.dirPref ? book.dirPref === 'rtl' : book.autoRtl;
+  document.body.classList.toggle('rtl', rtl);
+  applySettings();
+}
+function setDirection(value) {
+  if (!book) return;
+  book.dirPref = value;
+  applyDirection();
+  measureCache.clear(); // 見開きの組み方が変わるので、数え直す
+  relayout();
+}
 
 // 進む向きの指定がない本は、一番長い章を実際に組んで縦書きかどうかで決める
 async function looksVertical() {
@@ -646,7 +661,7 @@ function save() {
   if (!book || !units.length) return;
   const g = units[cur.u] ? units[cur.u].g + cur.l : 0;
   const progress = book.screens > 1 ? Math.round(g / (book.screens - 1) * 100) : 100;
-  send('save', { id: book.id, state: { title: book.title, pos: anchor, progress, pages: book.exact ? book.pages : undefined, folds, marks, autoToc: book.auto && book.tocDone ? book.flat : undefined } });
+  send('save', { id: book.id, state: { title: book.title, pos: anchor, progress, pages: book.exact ? book.pages : undefined, dir: book.dirPref || undefined, folds, marks, autoToc: book.auto && book.tocDone ? book.flat : undefined } });
 }
 const saveSettings = () => send('settings', { value: settings });
 
@@ -1027,6 +1042,7 @@ $('settings').addEventListener('change', e => {
   if (e.target.id === 'fontFind') return;
   if (e.target.id === 'lang') { settings.lang = e.target.value; saveSettings(); return changeLang(); }
   if (e.target.id === 'tint') { settings.tint = e.target.checked; saveSettings(); return applySettings(); }
+  if (e.target.name === 'dir') return setDirection(e.target.value);
   if (e.target.id === 'scale') return setScale(+e.target.value);
   settings[e.target.name] = e.target.value;
   saveSettings();
@@ -1053,7 +1069,7 @@ function applySettings() {
     if (on) label = b.textContent;
   }
   $('fontVal').textContent = label;
-  for (const i of document.querySelectorAll('.seg [type=radio]')) i.checked = settings[i.name] === i.value;
+  for (const i of document.querySelectorAll('.seg [type=radio]')) i.checked = (i.name === 'dir' ? book?.dirPref ?? '' : settings[i.name]) === i.value;
 }
 
 // マウスの「戻る」「進む」ボタン: 戻る=前のページ、進む=次のページ(本の進む向きによらない)

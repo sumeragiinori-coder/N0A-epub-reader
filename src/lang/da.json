@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "Én side",
   "double": "To sider",
+  "direction": "Læseretning (denne bog)",
   "typeface": "Skrifttype",
   "filter": "Filtrer efter navn",
   "margins": "Margener",

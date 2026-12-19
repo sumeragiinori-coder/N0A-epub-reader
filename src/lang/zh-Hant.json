@@ -30,6 +30,7 @@
   "auto": "自動",
   "single": "單頁",
   "double": "雙頁",
+  "direction": "翻頁方向（這本書）",
   "typeface": "字型",
   "filter": "依字型名稱篩選",
   "margins": "邊界",

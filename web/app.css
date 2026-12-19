@@ -9,7 +9,7 @@
 html, body { overflow: hidden; user-select: none; }
 .home #stage, .home #seek, .home .tabs, .home .tools, .home .nav > * { display: none; }
 .home .nav { visibility: hidden; }
-.home #backBtn { display: none; }
+.home #backBtn, .home #dirField { display: none; }
 body:not(.home) #scroll { display: none; }
 
 /* 書架: 左に表紙、右に本の情報 */

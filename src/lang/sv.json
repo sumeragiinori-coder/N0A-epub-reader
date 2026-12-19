@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "En sida",
   "double": "Två sidor",
+  "direction": "Läsriktning (den här boken)",
   "typeface": "Typsnitt",
   "filter": "Filtrera på namn",
   "margins": "Marginaler",

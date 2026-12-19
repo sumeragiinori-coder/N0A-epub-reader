@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "One page",
   "double": "Two pages",
+  "direction": "Reading direction (this book)",
   "typeface": "Font",
   "filter": "Filter by font name",
   "margins": "Margins",

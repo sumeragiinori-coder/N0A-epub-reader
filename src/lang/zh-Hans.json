@@ -30,6 +30,7 @@
   "auto": "自动",
   "single": "单页",
   "double": "双页",
+  "direction": "翻页方向（本书）",
   "typeface": "字体",
   "filter": "按字体名称筛选",
   "margins": "页边距",

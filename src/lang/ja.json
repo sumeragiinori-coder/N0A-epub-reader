@@ -30,6 +30,7 @@
   "auto": "自動",
   "single": "1ページ",
   "double": "見開き",
+  "direction": "ページの進む向き(この本)",
   "typeface": "書体",
   "filter": "フォント名で絞り込み",
   "margins": "余白",

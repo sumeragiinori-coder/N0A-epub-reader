@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "Eén pagina",
   "double": "Twee pagina's",
+  "direction": "Leesrichting (dit boek)",
   "typeface": "Lettertype",
   "filter": "Filteren op naam",
   "margins": "Marges",

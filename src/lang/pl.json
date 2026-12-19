@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "Jedna",
   "double": "Dwie",
+  "direction": "Kierunek czytania (ta książka)",
   "typeface": "Czcionka",
   "filter": "Filtruj po nazwie",
   "margins": "Marginesy",

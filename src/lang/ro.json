@@ -30,6 +30,7 @@
   "auto": "Auto",
   "single": "O pagină",
   "double": "Două pagini",
+  "direction": "Direcția de citire (această carte)",
   "typeface": "Font",
   "filter": "Filtrează după nume",
   "margins": "Margini",

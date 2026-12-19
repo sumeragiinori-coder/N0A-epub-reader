@@ -30,6 +30,7 @@
   "auto": "Otomatik",
   "single": "Tek sayfa",
   "double": "Çift sayfa",
+  "direction": "Okuma yönü (bu kitap)",
   "typeface": "Yazı tipi",
   "filter": "Ada göre filtrele",
   "margins": "Kenar boşlukları",

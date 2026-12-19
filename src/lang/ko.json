@@ -30,6 +30,7 @@
   "auto": "자동",
   "single": "한 쪽",
   "double": "두 쪽",
+  "direction": "페이지 진행 방향(이 책)",
   "typeface": "글꼴",
   "filter": "글꼴 이름으로 찾기",
   "margins": "여백",
